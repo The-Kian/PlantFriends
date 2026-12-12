@@ -6,8 +6,11 @@
 //
 // List this plugin before "@react-native-firebase/app-check" in app.config.js:
 // dangerous mods registered earlier run later, so it sees that plugin's edit.
-const { IOSConfig, withDangerousMod } = require("expo/config-plugins");
+
+/* eslint-disable @typescript-eslint/no-require-imports -- Expo loads config plugins with require() */
 const fs = require("fs");
+
+const { IOSConfig, withDangerousMod } = require("expo/config-plugins");
 
 const RUNTIME_CALL = `(NSClassFromString("RNFBAppCheckModule") as? NSObject.Type)?.perform(NSSelectorFromString("sharedInstance"))`;
 
