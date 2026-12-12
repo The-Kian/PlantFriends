@@ -47,7 +47,9 @@
         "serviceAccountKeyPath": "./secrets/play-service-account.json",
         "track": "internal"
       },
-      "ios": {}
+      "ios": {
+        "ascAppId": "6846474246"
+      }
     }
   }
 }
