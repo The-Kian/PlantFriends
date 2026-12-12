@@ -62,6 +62,8 @@ export default {
     },
     plugins: [
       "@react-native-firebase/app",
+      // Must come before app-check: fixes its Swift AppDelegate edit.
+      "./plugins/withAppCheckSwiftFix",
       "@react-native-firebase/app-check",
       "@react-native-firebase/auth",
       "@react-native-firebase/crashlytics",
