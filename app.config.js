@@ -14,6 +14,33 @@ export default {
       usesAppleSignIn: true,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false
+      },
+      entitlements: {
+        // App Check's App Attest provider (src/services/AppCheck.ts) needs
+        // this, or release builds can't get App Check tokens.
+        "com.apple.developer.devicecheck.appattest-environment": "production"
+      },
+      // Required-reason APIs that React Native and Expo themselves use.
+      // Library manifests are merged in at build time as well.
+      privacyManifests: {
+        NSPrivacyAccessedAPITypes: [
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+            NSPrivacyAccessedAPITypeReasons: ["CA92.1"]
+          },
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
+            NSPrivacyAccessedAPITypeReasons: ["C617.1"]
+          },
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
+            NSPrivacyAccessedAPITypeReasons: ["35F9.1"]
+          },
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
+            NSPrivacyAccessedAPITypeReasons: ["E174.1"]
+          }
+        ]
       }
     },
     android: {
@@ -35,6 +62,8 @@ export default {
     },
     plugins: [
       "@react-native-firebase/app",
+      // Must come before app-check: fixes its Swift AppDelegate edit.
+      "./plugins/withAppCheckSwiftFix",
       "@react-native-firebase/app-check",
       "@react-native-firebase/auth",
       "@react-native-firebase/crashlytics",

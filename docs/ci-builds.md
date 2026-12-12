@@ -29,4 +29,4 @@ The APK is also kept with the workflow run for 14 days.
   builds, so it installs over them.
 - On a private repo, each build uses about 20–30 of GitHub's free Actions
   minutes (2,000 a month on the free plan). Public repos don't use any.
-- iOS isn't covered: building for iPhone needs a Mac.
+- iOS builds run on EAS instead (see `docs/RELEASE.md`), because building for iPhone on GitHub needs a macOS runner.

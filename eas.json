@@ -25,6 +25,12 @@
         "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://plantfriends-31bcc.web.app/privacy"
       }
     },
+    "simulator": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true
+      }
+    },
     "production": {
       "autoIncrement": true,
       "pnpm": "9.15.4",
@@ -41,7 +47,9 @@
         "serviceAccountKeyPath": "./secrets/play-service-account.json",
         "track": "internal"
       },
-      "ios": {}
+      "ios": {
+        "ascAppId": "6846474246"
+      }
     }
   }
 }
