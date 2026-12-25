@@ -16,6 +16,7 @@ import RootLayout from "@/components/navigation/RootLayout";
 import { RootStackParamList } from "@/components/navigation/types";
 import { AuthContext, AuthProvider } from "@/context/auth/AuthProvider";
 import { HouseholdProvider } from "@/context/household/HouseholdProvider";
+import { UndoProvider } from "@/context/undo/UndoProvider";
 import { useTheme } from "@/hooks/utils/useTheme";
 import { initAppCheck } from "@/services/AppCheck";
 import {
@@ -61,8 +62,7 @@ function useNotificationTaps(signedIn: boolean) {
   useEffect(() => {
     const handle = (response: Notifications.NotificationResponse | null) => {
       const data = response?.notification.request.content.data as
-        | PlantNotificationData
-        | undefined;
+        PlantNotificationData | undefined;
       if (data?.plantId) {
         pendingPlantId.current = data.plantId;
         openPendingRef.current();
@@ -119,7 +119,9 @@ export default function App() {
         <Provider store={store}>
           <AuthProvider>
             <HouseholdProvider>
-              <ThemedNavigation />
+              <UndoProvider>
+                <ThemedNavigation />
+              </UndoProvider>
             </HouseholdProvider>
           </AuthProvider>
         </Provider>

@@ -2,10 +2,11 @@ import React from "react";
 
 import { Image } from "react-native";
 
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent } from "@testing-library/react-native";
 
 import { IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
+import { UndoContext } from "@/context/undo/UndoProvider";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
 import mockAuthContextValue from "@/test-utils/MockAuthContextValue";
 import mockUser from "@/test-utils/MockFirebaseUser";
@@ -105,6 +106,54 @@ describe("PlantCard", () => {
     );
 
     expect(screen.queryByText("Shared")).toBeNull();
+  });
+});
+
+describe("Given a plant card", () => {
+  const onPress = jest.fn();
+  const perform = jest.fn(() => true);
+  const renderCard = (fields: Partial<IUserPlant>) =>
+    renderWithProviders(
+      <AuthContext.Provider value={{ ...mockAuthContextValue, user: mockUser }}>
+        <UndoContext.Provider value={{ perform }}>
+          <PlantCard
+            plant={{ ...mockUserPlant, custom_name: "Fern", ...fields }}
+            onPress={onPress}
+            onDelete={jest.fn()}
+          />
+        </UndoContext.Provider>
+      </AuthContext.Provider>
+    );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest
+      .mocked(useMergedPlant)
+      .mockReturnValue({ mergedPlant: null, loading: false });
+  });
+
+  describe("When Water is pressed", () => {
+    it("Then the plant is watered without opening it", async () => {
+      const user = userEvent.setup();
+      renderCard({});
+
+      await user.press(screen.getByRole("button", { name: "Water Fern" }));
+
+      expect(perform).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "watered", label: "Watered Fern" })
+      );
+      expect(onPress).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("When it is a housemate's own plant", () => {
+    it("Then Water isn't offered", () => {
+      renderCard({ addedBy: "user2", shared: false });
+
+      expect(
+        screen.queryByRole("button", { name: "Water Fern" })
+      ).not.toBeOnTheScreen();
+    });
   });
 });
 

@@ -1,13 +1,12 @@
 import { useRoute } from "@react-navigation/native";
 import React from "react";
 
-import { Alert, View } from "react-native";
+import { Alert } from "react-native";
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
-import { WateringSplash } from "@/components/watering/WateringSplash";
+import { IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
-import logWatering from "@/helpers/firebase/logWatering";
 import updatePlantDetails from "@/helpers/firebase/updatePlantDetails";
 import { calculateNextWateringDate } from "@/helpers/plants/wateringCalculations";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
@@ -22,22 +21,23 @@ import { renderWithProviders } from "@/test-utils/renderWithProviders";
 
 import PlantDetailsScreen, { PLANT_ARRIVAL_MS } from "./index";
 
-jest.mock("@/helpers/notifications/registerWithExplanation", () => ({
-  registerWithExplanation: jest.fn(async () => null),
-}));
 jest.mock("@react-navigation/native", () => ({
   useRoute: jest.fn(),
   useNavigation: () => ({ goBack: jest.fn() }),
 }));
-jest.mock("@/helpers/firebase/logWatering");
 jest.mock("@/helpers/firebase/updatePlantDetails");
 jest.mock("@/hooks/plants/useMergedPlant");
 // Plain functions (not jest.fn) so clearing mocks leaves the insets intact.
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
-jest.mock("@/components/watering/WateringSplash", () => ({
-  WateringSplash: jest.fn(),
+const mockWater = jest.fn();
+jest.mock("@/hooks/plants/useWateringActions", () => ({
+  useWateringActions: () => ({
+    water: mockWater,
+    canWater: (plant: IUserPlant) =>
+      plant.addedBy === "user1" || plant.shared === true,
+  }),
 }));
 
 describe("PlantDetailsScreen watering", () => {
@@ -61,7 +61,6 @@ describe("PlantDetailsScreen watering", () => {
     // Not resetAllMocks: that would also empty React Native's own mocks, such
     // as the Switch in the edit form.
     jest.clearAllMocks();
-    jest.mocked(logWatering).mockReset();
     jest.mocked(updatePlantDetails).mockReset();
     jest.mocked(useRoute).mockReturnValue({
       key: "details",
@@ -72,11 +71,6 @@ describe("PlantDetailsScreen watering", () => {
       mergedPlant: { ...mockPlant, watering_frequency: 7 },
       loading: false,
     });
-    jest
-      .mocked(WateringSplash)
-      .mockImplementation(({ visible }) =>
-        visible ? <View testID="watering-splash" /> : null
-      );
     jest.spyOn(Date, "now").mockReturnValue(now);
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
     jest.spyOn(console, "error").mockImplementation(() => {});
@@ -88,35 +82,21 @@ describe("PlantDetailsScreen watering", () => {
     jest.restoreAllMocks();
   });
 
-  it("updates Redux and shows the splash at once, without waiting for the server", async () => {
-    const updatedPlant = {
-      ...plant,
-      last_watered_date: now,
-      next_watering_date: calculateNextWateringDate(now, 3),
-      last_watered_by: mockUser.uid,
-      last_watered_by_name: "Kian",
-    };
-    jest.mocked(logWatering).mockReturnValue(updatedPlant);
-    const { store } = renderDetails({ ...mockUser, displayName: "Kian" });
-    const dispatch = jest.spyOn(store, "dispatch");
+  it("waters the plant, with its species for the schedule", () => {
+    renderDetails();
 
     fireEvent.press(screen.getByText("Log First Watering"));
 
-    expect(logWatering).toHaveBeenCalledWith(
-      mockHousehold.id,
-      plant,
-      { uid: mockUser.uid, displayName: "Kian" },
-      3,
-      expect.objectContaining({ onWaiting: expect.any(Function) })
-    );
-    await waitFor(() => {
-      expect(screen.getByTestId("watering-splash")).toBeTruthy();
+    expect(mockWater).toHaveBeenCalledWith(plant, {
+      ...mockPlant,
+      watering_frequency: 7,
     });
-    expect(store.getState().userPlants).toEqual([updatedPlant]);
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("watering-splash")).toBeTruthy();
-    expect(Alert.alert).not.toHaveBeenCalled();
-    expect(ErrorService.handleError).not.toHaveBeenCalled();
+  });
+
+  it("doesn't offer watering on a housemate's own plant", () => {
+    renderDetails(mockUser, { ...plant, addedBy: "user2" });
+
+    expect(screen.queryByText("Log First Watering")).toBeNull();
   });
 
   it("shows which housemate did the last watering", () => {
@@ -128,50 +108,6 @@ describe("PlantDetailsScreen watering", () => {
     });
 
     expect(screen.getByText(/, by Sam$/)).toBeTruthy();
-  });
-
-  it("does not show success and alerts only once when logging fails", async () => {
-    const error = new Error("Watering write rejected");
-    jest.mocked(logWatering).mockImplementation(() => {
-      throw error;
-    });
-    const { store } = renderDetails();
-    const dispatch = jest.spyOn(store, "dispatch");
-
-    fireEvent.press(screen.getByText("Log First Watering"));
-
-    expect(logWatering).toHaveBeenCalledTimes(1);
-    expect(store.getState().userPlants).toEqual([plant]);
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("watering-splash")).toBeNull();
-    await waitFor(() => {
-      expect(ErrorService.handleError).toHaveBeenCalledTimes(1);
-    });
-    expect(ErrorService.handleError).toHaveBeenCalledWith(
-      error,
-      "Log Watering",
-      { userMessage: "Failed to log watering. Please try again." }
-    );
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
-  });
-
-  it("says the watering will sync while the server hasn't confirmed it", async () => {
-    let hooks: { onWaiting?: () => void; onSynced?: () => void } = {};
-    jest.mocked(logWatering).mockImplementation((_h, p, _w, _f, given) => {
-      hooks = given ?? {};
-      return p;
-    });
-    renderDetails();
-
-    fireEvent.press(screen.getByText("Log First Watering"));
-    const note = "Saved on this phone. It will sync when you're online.";
-    expect(screen.queryByText(note)).toBeNull();
-
-    act(() => hooks.onWaiting?.());
-    expect(screen.getByText(note)).toBeTruthy();
-
-    act(() => hooks.onSynced?.());
-    expect(screen.queryByText(note)).toBeNull();
   });
 
   it("waits for a just-added plant before saying it isn't there", () => {
@@ -190,19 +126,6 @@ describe("PlantDetailsScreen watering", () => {
     } finally {
       jest.useRealTimers();
     }
-  });
-
-  it("does not write or show success when unauthenticated", async () => {
-    const { store } = renderDetails(null);
-    const dispatch = jest.spyOn(store, "dispatch");
-
-    fireEvent.press(screen.getByText("Log First Watering"));
-
-    expect(logWatering).not.toHaveBeenCalled();
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("watering-splash")).toBeNull();
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
-    expect(ErrorService.handleError).not.toHaveBeenCalled();
   });
 
   describe("editing", () => {

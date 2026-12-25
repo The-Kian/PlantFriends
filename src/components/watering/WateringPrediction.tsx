@@ -23,7 +23,8 @@ interface WateringPredictionProps {
   nextWatering?: number | null;
   /** Picks a sensible default when the species has no watering frequency. */
   scientificNames?: string[];
-  onLogWatering: () => void;
+  /** Left out when this person may not water the plant. */
+  onLogWatering?: () => void;
 }
 
 export function WateringPrediction({
@@ -79,12 +80,14 @@ export function WateringPrediction({
         >
           This plant hasn't been watered yet
         </ThemedText>
-        <ThemedButton
-          title="Log First Watering"
-          onPress={onLogWatering}
-          icon="water-outline"
-          variant="accept"
-        />
+        {onLogWatering && (
+          <ThemedButton
+            title="Log First Watering"
+            onPress={onLogWatering}
+            icon="water-outline"
+            variant="accept"
+          />
+        )}
       </View>
     );
   }
@@ -165,13 +168,15 @@ export function WateringPrediction({
         </View>
       ))}
 
-      <ThemedButton
-        title="Log Watering"
-        onPress={onLogWatering}
-        icon="water-outline"
-        variant={needsWater ? "accept" : "secondary"}
-        additionalStyle={styles.button}
-      />
+      {onLogWatering && (
+        <ThemedButton
+          title="Log Watering"
+          onPress={onLogWatering}
+          icon="water-outline"
+          variant={needsWater ? "accept" : "secondary"}
+          additionalStyle={styles.button}
+        />
+      )}
     </View>
   );
 }
