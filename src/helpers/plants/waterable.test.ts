@@ -33,6 +33,11 @@ describe("Given a household's plants", () => {
         { last_watered_date: null, next_watering_date: null },
         true,
       ],
+      [
+        "snoozed until later today",
+        { next_watering_date: NOW + 60_000, snoozed_until: NOW + 60_000 },
+        false,
+      ],
       ["due tomorrow", { next_watering_date: NOW + DAY }, false],
       [
         "as needed",

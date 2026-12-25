@@ -37,7 +37,8 @@ export function frequencyForWatering(
 
 /**
  * The plants "Water all" covers: overdue, due today, or on a schedule with no
- * due date yet. Not as-needed plants, or ones this person can't water.
+ * due date yet. Not snoozed or as-needed plants, or ones this person can't
+ * water.
  */
 export function plantsToWaterNow<T extends IUserPlant>(
   plants: T[],
@@ -45,7 +46,9 @@ export function plantsToWaterNow<T extends IUserPlant>(
 ): T[] {
   return plants.filter((plant) => {
     if (!canWaterPlant(plant, uid)) return false;
-    const { daysUntil, frequencyInDays } = getWateringProgress(plant);
+    const { daysUntil, frequencyInDays, snoozedUntil } =
+      getWateringProgress(plant);
+    if (snoozedUntil != null) return false;
     return daysUntil == null ? frequencyInDays > 0 : daysUntil <= 0;
   });
 }

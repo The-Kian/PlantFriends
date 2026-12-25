@@ -1,4 +1,5 @@
 import { IPlant, IUserPlant, IUserPlantMerged } from "@/constants/IPlant";
+import { snoozeEnd, snoozeMessage } from "@/helpers/plants/snooze";
 import {
   AS_NEEDED,
   calculateNextWateringDate,
@@ -14,6 +15,8 @@ interface WateringProgressResult {
   lastWatered: number | null;
   nextWateringDate: number | null;
   daysUntil: number | null;
+  /** When its snooze ends, or null if it isn't snoozed. */
+  snoozedUntil: number | null;
   status: WateringStatus;
   progress: number;
   progressPercent: `${number}%`;
@@ -28,6 +31,7 @@ export function getWateringProgress(
         watering_frequency?: number | null;
         last_watered_date?: number | null;
         next_watering_date?: number | null;
+        snoozed_until?: number | null;
         scientific_name?: string[];
       },
   mergedPlant?: IPlant | IUserPlantMerged | null,
@@ -53,13 +57,16 @@ export function getWateringProgress(
         : null));
   const daysUntil =
     nextWateringDate != null ? getDaysUntilWatering(nextWateringDate) : null;
+  const snoozedUntil = asNeeded ? null : snoozeEnd(plant, now);
   const status: WateringStatus =
-    daysUntil != null
-      ? getWateringStatus(daysUntil)
-      : {
-          urgency: "ok",
-          message: asNeeded ? "Water when the soil is dry" : "",
-        };
+    snoozedUntil != null
+      ? { urgency: "ok", message: snoozeMessage(snoozedUntil) }
+      : daysUntil != null
+        ? getWateringStatus(daysUntil)
+        : {
+            urgency: "ok",
+            message: asNeeded ? "Water when the soil is dry" : "",
+          };
 
   let progress = 0;
   if (lastWatered != null && frequencyInDays > 0) {
@@ -80,6 +87,7 @@ export function getWateringProgress(
     lastWatered,
     nextWateringDate,
     daysUntil,
+    snoozedUntil,
     status,
     progress,
     progressPercent,

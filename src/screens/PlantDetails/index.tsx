@@ -141,6 +141,10 @@ const PlantDetailsScreen = () => {
       ? (userPlant.last_watered_by_name ??
         memberName(userPlant.last_watered_by))
       : null;
+  const snoozedBy =
+    userPlant.snoozed_by !== user?.uid
+      ? memberName(userPlant.snoozed_by)
+      : null;
   const ownerName =
     !userPlant.shared && userPlant.addedBy && userPlant.addedBy !== user?.uid
       ? memberName(userPlant.addedBy)
@@ -269,6 +273,8 @@ const PlantDetailsScreen = () => {
             wateringFrequency={mergedPlant?.watering_frequency}
             customSchedule={userPlant.custom_watering_schedule ?? null}
             nextWatering={userPlant.next_watering_date}
+            snoozedUntil={userPlant.snoozed_until}
+            snoozedBy={snoozedBy}
             scientificNames={mergedPlant?.scientific_name}
             onLogWatering={
               canWater(userPlant)

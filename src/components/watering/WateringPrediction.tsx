@@ -5,6 +5,7 @@ import { View, StyleSheet } from "react-native";
 
 import ThemedButton from "@/components/ui/Buttons/ThemedButton";
 import { ThemedText } from "@/components/ui/Text/ThemedText";
+import { snoozeMessage } from "@/helpers/plants/snooze";
 import {
   MILLIS_PER_DAY,
   type WateringUrgency,
@@ -21,6 +22,9 @@ interface WateringPredictionProps {
   customSchedule?: number | null;
   /** The plant's stored due date, which its reminder is planned from. */
   nextWatering?: number | null;
+  snoozedUntil?: number | null;
+  /** Who snoozed it, shown as "by Sam". */
+  snoozedBy?: string | null;
   /** Picks a sensible default when the species has no watering frequency. */
   scientificNames?: string[];
   /** Left out when this person may not water the plant. */
@@ -33,6 +37,8 @@ export function WateringPrediction({
   wateringFrequency,
   customSchedule,
   nextWatering,
+  snoozedUntil,
+  snoozedBy,
   scientificNames,
   onLogWatering,
 }: WateringPredictionProps) {
@@ -42,6 +48,7 @@ export function WateringPrediction({
     watering_frequency: wateringFrequency ?? null,
     last_watered_date: lastWatered ?? null,
     next_watering_date: nextWatering ?? null,
+    snoozed_until: snoozedUntil ?? null,
     scientific_name: scientificNames,
   });
 
@@ -71,6 +78,11 @@ export function WateringPrediction({
     </View>
   );
 
+  const statusText =
+    wateringProgress.snoozedUntil != null
+      ? snoozeMessage(wateringProgress.snoozedUntil, snoozedBy)
+      : wateringProgress.status.message;
+
   if (!wateringProgress.lastWatered) {
     return (
       <View style={cardStyle}>
@@ -80,6 +92,13 @@ export function WateringPrediction({
         >
           This plant hasn't been watered yet
         </ThemedText>
+        {wateringProgress.snoozedUntil != null && (
+          <ThemedText
+            style={[styles.notWateredText, { color: colors.textMuted }]}
+          >
+            {statusText}
+          </ThemedText>
+        )}
         {onLogWatering && (
           <ThemedButton
             title="Log First Watering"
@@ -127,7 +146,7 @@ export function WateringPrediction({
     <View style={cardStyle}>
       {header}
 
-      {status.message ? (
+      {statusText ? (
         <View
           style={[
             styles.statusPill,
@@ -140,7 +159,7 @@ export function WateringPrediction({
           ]}
         >
           <ThemedText style={[styles.statusText, { color: urgencyColor }]}>
-            {status.message}
+            {statusText}
           </ThemedText>
         </View>
       ) : null}

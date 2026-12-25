@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { type ComponentProps } from "react";
 
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +11,7 @@ import { Spacing } from "@/theme/Spacing";
 import { styles, TAB_BAR_CLEARANCE } from "./styles";
 
 interface UndoBarProps {
+  icon: ComponentProps<typeof Ionicons>["name"];
   label: string;
   /** Saved on this phone but not on the server yet. */
   waiting: boolean;
@@ -17,7 +19,7 @@ interface UndoBarProps {
   onClose: () => void;
 }
 
-const UndoBar = ({ label, waiting, onUndo, onClose }: UndoBarProps) => {
+const UndoBar = ({ icon, label, waiting, onUndo, onClose }: UndoBarProps) => {
   const { colors, radius, shadow } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -35,7 +37,7 @@ const UndoBar = ({ label, waiting, onUndo, onClose }: UndoBarProps) => {
         },
       ]}
     >
-      <Ionicons name="water" size={20} color={colors.water} />
+      <Ionicons name={icon} size={20} color={colors.water} />
       <View style={styles.text}>
         <ThemedText style={styles.label} numberOfLines={2}>
           {label}

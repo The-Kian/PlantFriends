@@ -9,6 +9,7 @@ import { IUserPlant, IUserPlantMerged } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
 import { canRemovePlant } from "@/helpers/plants/permissions";
+import { snoozeMessage } from "@/helpers/plants/snooze";
 import { getWateringProgress } from "@/helpers/plants/wateringProgress";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
 import { useWateringActions } from "@/hooks/plants/useWateringActions";
@@ -23,9 +24,11 @@ interface PlantCardProps {
   plant: IUserPlant | IUserPlantMerged;
   onPress: () => void;
   onDelete: (plant: IUserPlant | IUserPlantMerged) => void;
+  /** Offers Snooze. Only where due plants are listed. */
+  onSnooze?: () => void;
 }
 
-const PlantCard = ({ plant, onPress, onDelete }: PlantCardProps) => {
+const PlantCard = ({ plant, onPress, onDelete, onSnooze }: PlantCardProps) => {
   const { colors, radius, shadow } = useTheme();
   const { mergedPlant, unavailable } = useMergedPlant(plant);
   const { user } = useContext(AuthContext);
@@ -36,10 +39,8 @@ const PlantCard = ({ plant, onPress, onDelete }: PlantCardProps) => {
   const displayName = plant.custom_name || mergedPlant?.name || "Unnamed Plant";
   const imageUri =
     (plant as IUserPlantMerged).images?.[0] || mergedPlant?.images?.[0] || null;
-  const { status, progressPercent, lastWatered } = getWateringProgress(
-    plant,
-    mergedPlant
-  );
+  const { status, progressPercent, lastWatered, snoozedUntil } =
+    getWateringProgress(plant, mergedPlant);
   const urgencyColor = getUrgencyColor(status.urgency, colors);
 
   // "Watered 2 days ago by Sam" when a housemate did it.
@@ -48,6 +49,13 @@ const PlantCard = ({ plant, onPress, onDelete }: PlantCardProps) => {
       ? (plant.last_watered_by_name ?? memberName(plant.last_watered_by))
       : null;
   const lastWateredText = formatLastWatered(lastWatered, Date.now(), wateredBy);
+
+  const snoozedBy =
+    plant.snoozed_by !== user?.uid ? memberName(plant.snoozed_by) : null;
+  const statusText =
+    snoozedUntil != null
+      ? snoozeMessage(snoozedUntil, snoozedBy)
+      : status.message;
 
   // "Shared", or "Sam's" for a housemate's own plant. Nothing when you live alone.
   const hasHousemates = (household?.memberIds.length ?? 0) > 1;
@@ -80,12 +88,7 @@ const PlantCard = ({ plant, onPress, onDelete }: PlantCardProps) => {
       <View style={styles.row}>
         <Pressable
           onPress={onPress}
-          accessibilityLabel={[
-            displayName,
-            badge,
-            status.message,
-            lastWateredText,
-          ]
+          accessibilityLabel={[displayName, badge, statusText, lastWateredText]
             .filter(Boolean)
             .join(". ")}
           accessibilityRole="button"
@@ -141,12 +144,12 @@ const PlantCard = ({ plant, onPress, onDelete }: PlantCardProps) => {
                 </View>
               ) : null}
             </View>
-            {status.message ? (
+            {statusText ? (
               <ThemedText
                 style={[styles.status, { color: urgencyColor }]}
-                numberOfLines={1}
+                numberOfLines={snoozedUntil != null ? 2 : 1}
               >
-                {status.message}
+                {statusText}
               </ThemedText>
             ) : null}
             <ThemedText
@@ -216,6 +219,16 @@ const PlantCard = ({ plant, onPress, onDelete }: PlantCardProps) => {
             onPress={() => water(plant, mergedPlant)}
             additionalStyle={styles.action}
           />
+          {onSnooze && (
+            <ThemedButton
+              title="Snooze"
+              icon="time-outline"
+              variant="ghost"
+              accessibilityLabel={`Snooze ${displayName}`}
+              onPress={onSnooze}
+              additionalStyle={styles.action}
+            />
+          )}
         </View>
       )}
     </View>

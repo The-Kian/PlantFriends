@@ -110,6 +110,19 @@ describe("PlantDetailsScreen watering", () => {
     expect(screen.getByText(/, by Sam$/)).toBeTruthy();
   });
 
+  it("shows which housemate snoozed it", () => {
+    const until = now + 2 * 24 * 60 * 60 * 1000;
+    renderDetails(mockUser, {
+      ...plant,
+      last_watered_date: now - 5 * 24 * 60 * 60 * 1000,
+      next_watering_date: until,
+      snoozed_until: until,
+      snoozed_by: "user2",
+    });
+
+    expect(screen.getByText(/^Snoozed until .* by Sam$/)).toBeTruthy();
+  });
+
   it("waits for a just-added plant before saying it isn't there", () => {
     jest.useFakeTimers();
     try {

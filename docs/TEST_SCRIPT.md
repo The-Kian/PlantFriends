@@ -21,9 +21,21 @@ the reminder parts in the day.
 
 ## 2. Shared watering
 
-- [ ] Share a plant. B taps **Watered**: A gets "B watered …" and A's card
+- [ ] Share a plant. B taps **Water** on its card: A gets "B watered …" and A's card
       shows "by B".
 - [ ] A turns off **Housemate activity**; B waters; A gets nothing. Turn it on.
+- [ ] Three shared plants due: B taps **Water all** on Home. A gets one
+      message, "B watered 3 plants", not three.
+- [ ] **Water all** leaves out plants due tomorrow, snoozed plants, as-needed
+      plants and A's personal plants.
+- [ ] B sees no **Water** button on A's personal plant.
+- [ ] B waters, then taps **Undo**: the last watering and due date go back on
+      both phones, and A gets no second message.
+- [ ] B waters, A waters the same plant, then B taps **Undo**: B is told it
+      changed, and A's watering stays.
+- [ ] B snoozes a plant to a chosen day and time: it stays on Home as
+      "Snoozed until …", A sees "by B", and the reminder comes then.
+      Check the day and time pickers on iOS and on Android.
 
 ## 3. Due reminder and nudge
 
@@ -69,8 +81,9 @@ ahead (allow 20 for the scheduler).
 
 ## 6. Offline
 
-- [ ] Phone in airplane mode: tap **Watered**. The screen moves on within
-      about 3 seconds and the plant shows as watered.
+- [ ] Phone in airplane mode: tap **Water** on a card. The plant shows as
+      watered at once, and after about 3 seconds the bar says it will sync
+      when you're online.
 - [ ] Add a plant offline. The modal closes within about 3 seconds.
 - [ ] Turn the connection back on. Both writes appear on the other phone.
 - [ ] Search offline shows a message under the box, not an alert.
@@ -89,8 +102,9 @@ ahead (allow 20 for the scheduler).
 
 ## 9. Screen reader and text size
 
-- [ ] TalkBack on: plant cards read as one item (name, status, last watered)
-      and the trash button reads "Delete <plant name>".
+- [ ] TalkBack on: plant cards read as one item (name, status, last watered),
+      with separate "Water", "Snooze" and "Delete <plant name>" buttons.
+- [ ] Screen reader on: after watering, the Undo bar stays until it's closed.
 - [ ] Settings → Font size and Display size at the largest: Home, My Plants,
       Plant details and Profile don't cut off text or overlap buttons.
 
