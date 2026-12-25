@@ -28,6 +28,8 @@ interface PlantCustomizationModalProps {
   onSave: (userPlant: IUserPlant, plantData: IPlant) => Promise<boolean> | void;
   displayUserPlantData: boolean;
   isAddingNewPlant: boolean;
+  /** Editing a plant that's already in the household. */
+  isEditing?: boolean;
 }
 
 const PlantCustomizationModal = ({
@@ -37,6 +39,7 @@ const PlantCustomizationModal = ({
   onSave,
   displayUserPlantData,
   isAddingNewPlant, // New prop to indicate if adding a new plant
+  isEditing = false,
 }: PlantCustomizationModalProps) => {
   const styles = useCustomizationStyles();
   // Blank values for a plant added by hand. Made once: PlantForm starts over
@@ -62,7 +65,8 @@ const PlantCustomizationModal = ({
       onClose();
       return;
     }
-    Alert.alert("Discard this plant?", "What you've entered won't be saved.", [
+    const title = isEditing ? "Discard your changes?" : "Discard this plant?";
+    Alert.alert(title, "What you've entered won't be saved.", [
       { text: "Keep editing", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: onClose },
     ]);
@@ -125,6 +129,7 @@ const PlantCustomizationModal = ({
               onSave={handleSave}
               displayUserPlantData={displayUserPlantData}
               isAddingNewPlant={isAddingNewPlant} // Pass the new prop
+              isEditing={isEditing}
               onEdit={() => setEdited(true)}
             />
             <ThemedButton title="Close" onPress={onClose} variant="ghost" />

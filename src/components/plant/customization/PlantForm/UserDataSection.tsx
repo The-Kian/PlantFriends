@@ -17,6 +17,8 @@ interface UserDataSectionProps {
     field: K,
     value: IUserPlant[K]
   ) => void;
+  /** Editing a plant that's already added. Sharing has its own switch there. */
+  isEditing?: boolean;
   /** What the schedule will be if none is picked, in days. */
   suggestedDays?: number;
   /** Days since the last watering, or null when it isn't known. */
@@ -28,6 +30,7 @@ interface UserDataSectionProps {
 const UserDataSection = ({
   userData,
   onUserDataChange,
+  isEditing = false,
   suggestedDays,
   lastWateredDaysAgo = null,
   onLastWateredChange,
@@ -56,7 +59,8 @@ const UserDataSection = ({
   return (
     <View>
       <TextInputField
-        label="Custom Name"
+        label="Nickname"
+        maxLength={100}
         value={userData?.custom_name || ""}
         onChangeText={(text) => onUserDataChange("custom_name", text)}
       />
@@ -116,7 +120,21 @@ const UserDataSection = ({
           placeholder="Not sure"
         />
       )}
-      {hasHousemates && (
+      <TextInputField
+        label="Notes"
+        multiline
+        maxLength={2000}
+        placeholder="Repotted in May, likes the east window..."
+        value={userData?.custom_notes || ""}
+        onChangeText={(text) => onUserDataChange("custom_notes", text)}
+      />
+      <SwitchField
+        label="Reminders for this plant"
+        description="Tells whoever looks after it when it needs water."
+        value={userData?.reminders_enabled !== false}
+        onValueChange={(on) => onUserDataChange("reminders_enabled", on)}
+      />
+      {hasHousemates && !isEditing && (
         <SwitchField
           label="Shared with the household"
           description="Everyone in the household gets its reminders."

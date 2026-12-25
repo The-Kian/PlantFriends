@@ -21,6 +21,8 @@ interface PlantFormProps {
   onSave: (userPlant: IUserPlant, plantData: IPlant) => Promise<void>;
   displayUserPlantData: boolean;
   isAddingNewPlant: boolean;
+  /** Editing a plant that's already in the household. */
+  isEditing?: boolean;
   /** Called on the first and every later change, so the sheet can ask before discarding. */
   onEdit?: () => void;
 }
@@ -31,6 +33,7 @@ const PlantForm = ({
   onSave,
   displayUserPlantData,
   isAddingNewPlant,
+  isEditing = false,
   onEdit,
 }: PlantFormProps) => {
   const { user } = useContext(AuthContext);
@@ -122,14 +125,16 @@ const PlantForm = ({
       userId: user?.uid || "",
       plantId: finalPlantData.id,
       id: userData.id || uuid.v4().toString(),
-      ...firstWateringDates(
-        lastWateredDaysAgo,
-        getWateringFrequencyInDays(
-          userData.custom_watering_schedule,
-          finalPlantData.watering_frequency,
-          finalPlantData.scientific_name
-        )
-      ),
+      // Editing leaves the watering dates alone (see plantChanges).
+      ...(!isEditing &&
+        firstWateringDates(
+          lastWateredDaysAgo,
+          getWateringFrequencyInDays(
+            userData.custom_watering_schedule,
+            finalPlantData.watering_frequency,
+            finalPlantData.scientific_name
+          )
+        )),
     } as IUserPlant;
 
     await onSave(finalUserData, finalPlantData);
@@ -141,12 +146,19 @@ const PlantForm = ({
     <View>
       <ThemedView style={styles.content}>
         <ThemedText style={styles.title}>
-          {isAddingNewPlant ? "Add New Plant" : "Customize Plant"}
+          {isEditing
+            ? "Edit plant"
+            : isAddingNewPlant
+              ? "Add New Plant"
+              : "Customize Plant"}
         </ThemedText>
-        <GeneralInfoSection
-          attributes={customizations as IPlant}
-          onAttributeChange={handlePlantAttributeChange}
-        />
+        {/* The species is shared with everyone, so it can't be edited here. */}
+        {!isEditing && (
+          <GeneralInfoSection
+            attributes={customizations as IPlant}
+            onAttributeChange={handlePlantAttributeChange}
+          />
+        )}
         {displayUserPlantData && (
           <UserDataSection
             userData={userData}
@@ -156,11 +168,16 @@ const PlantForm = ({
               customizations.watering_frequency,
               customizations.scientific_name
             )}
+            isEditing={isEditing}
             lastWateredDaysAgo={lastWateredDaysAgo}
-            onLastWateredChange={(daysAgo) => {
-              onEdit?.();
-              setLastWateredDaysAgo(daysAgo);
-            }}
+            onLastWateredChange={
+              isEditing
+                ? undefined
+                : (daysAgo) => {
+                    onEdit?.();
+                    setLastWateredDaysAgo(daysAgo);
+                  }
+            }
           />
         )}
         <View style={styles.buttonContainer}>
