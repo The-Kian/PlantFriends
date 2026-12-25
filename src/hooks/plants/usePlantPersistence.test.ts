@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react-native";
 
 import removeUserPlantFromFirebase from "@/helpers/firebase/removeUserPlantFromFirebase";
 import savePlantToFirebase from "@/helpers/firebase/savePlantToFirebase";
-import saveUserPlantToFirebase from "@/helpers/firebase/saveToFirebase/saveUserPlantToFirebase";
+import updatePlantDetails from "@/helpers/firebase/updatePlantDetails";
 import mockUser from "@/test-utils/MockFirebaseUser";
 import { mockHousehold } from "@/test-utils/MockHousehold";
 import { mockPlant, mockUserPlant } from "@/test-utils/MockPlant";
@@ -11,7 +11,7 @@ import usePlantPersistence from "./usePlantPersistence";
 
 jest.mock("@/helpers/firebase/savePlantToFirebase");
 jest.mock("@/helpers/firebase/removeUserPlantFromFirebase");
-jest.mock("@/helpers/firebase/saveToFirebase/saveUserPlantToFirebase");
+jest.mock("@/helpers/firebase/updatePlantDetails");
 
 describe("usePlantPersistence", () => {
   beforeEach(() => {
@@ -108,43 +108,34 @@ describe("usePlantPersistence", () => {
   });
 
   describe("persistUpdatePlant", () => {
-    it("should call saveUserPlantToFirebase with user when user exists", async () => {
-      (saveUserPlantToFirebase as jest.Mock).mockResolvedValue(true);
-      const { result } = renderHook(() =>
-        usePlantPersistence(mockUser, mockHousehold)
-      );
+    const changes = { custom_name: "Monty" };
 
-      const updated = await result.current.persistUpdatePlant(mockUserPlant);
-
-      expect(saveUserPlantToFirebase).toHaveBeenCalledWith(
-        mockUserPlant,
-        mockUser,
-        mockHousehold
-      );
-      expect(updated).toBe(true);
-    });
-
-    it("should return false when user is null", async () => {
-      const { result } = renderHook(() =>
-        usePlantPersistence(null, mockHousehold)
-      );
-
-      const updated = await result.current.persistUpdatePlant(mockUserPlant);
-
-      expect(saveUserPlantToFirebase).not.toHaveBeenCalled();
-      expect(updated).toBe(false);
-    });
-
-    it("should propagate error from saveUserPlantToFirebase", async () => {
-      const error = new Error("Firebase update failed");
-      (saveUserPlantToFirebase as jest.Mock).mockRejectedValue(error);
+    it("writes the changes to the household's plant", async () => {
+      const updated = { ...mockUserPlant, ...changes };
+      jest.mocked(updatePlantDetails).mockResolvedValue(updated);
       const { result } = renderHook(() =>
         usePlantPersistence(mockUser, mockHousehold)
       );
 
       await expect(
-        result.current.persistUpdatePlant(mockUserPlant)
-      ).rejects.toThrow("Firebase update failed");
+        result.current.persistUpdatePlant(mockUserPlant, changes)
+      ).resolves.toEqual(updated);
+      expect(updatePlantDetails).toHaveBeenCalledWith(
+        mockHousehold.id,
+        mockUserPlant,
+        changes
+      );
+    });
+
+    it("returns null when user is null", async () => {
+      const { result } = renderHook(() =>
+        usePlantPersistence(null, mockHousehold)
+      );
+
+      await expect(
+        result.current.persistUpdatePlant(mockUserPlant, changes)
+      ).resolves.toBeNull();
+      expect(updatePlantDetails).not.toHaveBeenCalled();
     });
   });
 });

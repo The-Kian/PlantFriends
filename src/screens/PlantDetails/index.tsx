@@ -3,9 +3,17 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { type ComponentProps, useContext, useEffect, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 
-import { StyleSheet, ScrollView, Image, Alert, View } from "react-native";
+import {
+  StyleSheet,
+  ScrollView,
+  Image,
+  Alert,
+  Pressable,
+  View,
+} from "react-native";
 
 import { RootStackParamList } from "@/components/navigation/types";
+import PlantCustomizationModal from "@/components/plant/CustomizationModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import SwitchField from "@/components/ui/Input/SwitchField";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
@@ -14,17 +22,21 @@ import ScreenHeader from "@/components/ui/Views/ScreenHeader";
 import { ThemedView } from "@/components/ui/Views/ThemedView";
 import { WateringPrediction } from "@/components/watering/WateringPrediction";
 import { WateringSplash } from "@/components/watering/WateringSplash";
+import { IPlant, IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
 import logWatering from "@/helpers/firebase/logWatering";
 import setPlantSharing from "@/helpers/firebase/setPlantSharing";
 import { displayNameFor } from "@/helpers/household/setupHousehold";
 import { registerWithExplanation } from "@/helpers/notifications/registerWithExplanation";
+import { canEditPlant } from "@/helpers/plants/permissions";
+import { plantChanges } from "@/helpers/plants/plantEdits";
 import {
   AS_NEEDED,
   getWateringFrequencyInDays,
 } from "@/helpers/plants/wateringCalculations";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
+import { usePlantManagement } from "@/hooks/plants/usePlantManagement";
 import { useTheme } from "@/hooks/utils/useTheme";
 import ErrorService from "@/services/ErrorService";
 import { RootState } from "@/store/store";
@@ -54,6 +66,14 @@ const PlantDetailsScreen = () => {
   );
 
   const { mergedPlant, loading } = useMergedPlant(userPlant || null);
+
+  const { handleUpdatePlant } = usePlantManagement();
+  // The plant as it was when the edit form opened. The form starts over when
+  // its plant changes, so a housemate's watering would otherwise wipe it.
+  const [editing, setEditing] = useState<{
+    plant: IUserPlant;
+    species: IPlant | null;
+  } | null>(null);
 
   const [showSplash, setShowSplash] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -157,6 +177,18 @@ const PlantDetailsScreen = () => {
     }
   };
 
+  const handleSaveEdit = async (edited: IUserPlant): Promise<boolean> => {
+    if (!editing) return false;
+    const changes = plantChanges(
+      editing.plant,
+      edited,
+      userPlant,
+      editing.species
+    );
+    if (Object.keys(changes).length === 0) return true;
+    return handleUpdatePlant(userPlant, changes);
+  };
+
   // "by Sam" when a housemate did the last watering.
   const lastWateredBy =
     userPlant.last_watered_by && userPlant.last_watered_by !== user?.uid
@@ -204,7 +236,29 @@ const PlantDetailsScreen = () => {
 
   return (
     <ThemedView style={styles.screen}>
-      <ScreenHeader floating />
+      <ScreenHeader
+        floating
+        right={
+          canEditPlant(userPlant, user?.uid) && (
+            <Pressable
+              onPress={() =>
+                setEditing({ plant: userPlant, species: mergedPlant })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Edit plant"
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.editButton,
+                shadow,
+                { backgroundColor: colors.surface, borderRadius: radius.pill },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="pencil" size={20} color={colors.text} />
+            </Pressable>
+          )
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -304,6 +358,17 @@ const PlantDetailsScreen = () => {
           )}
         </View>
       </ScrollView>
+      {editing && (
+        <PlantCustomizationModal
+          plant={editing.species ?? undefined}
+          userPlant={editing.plant}
+          onClose={() => setEditing(null)}
+          onSave={handleSaveEdit}
+          displayUserPlantData
+          isAddingNewPlant={false}
+          isEditing
+        />
+      )}
       <WateringSplash
         visible={showSplash}
         onComplete={() => setShowSplash(false)}
@@ -315,6 +380,15 @@ const PlantDetailsScreen = () => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  editButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressed: {
+    opacity: 0.7,
   },
   scrollContent: {
     paddingBottom: Spacing.xxl,

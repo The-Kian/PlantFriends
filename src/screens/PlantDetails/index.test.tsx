@@ -8,10 +8,12 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { WateringSplash } from "@/components/watering/WateringSplash";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import logWatering from "@/helpers/firebase/logWatering";
+import updatePlantDetails from "@/helpers/firebase/updatePlantDetails";
 import { calculateNextWateringDate } from "@/helpers/plants/wateringCalculations";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
 import ErrorService from "@/services/ErrorService";
 import { setupStore } from "@/store/store";
+import { updatePlant } from "@/store/userPlantsSlice";
 import mockAuthContextValue from "@/test-utils/MockAuthContextValue";
 import mockUser from "@/test-utils/MockFirebaseUser";
 import { mockHousehold } from "@/test-utils/MockHousehold";
@@ -28,8 +30,9 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: jest.fn() }),
 }));
 jest.mock("@/helpers/firebase/logWatering");
+jest.mock("@/helpers/firebase/updatePlantDetails");
 jest.mock("@/hooks/plants/useMergedPlant");
-// Plain functions (not jest.fn) so resetAllMocks below leaves the insets intact.
+// Plain functions (not jest.fn) so clearing mocks leaves the insets intact.
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
@@ -55,7 +58,11 @@ describe("PlantDetailsScreen watering", () => {
   };
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    // Not resetAllMocks: that would also empty React Native's own mocks, such
+    // as the Switch in the edit form.
+    jest.clearAllMocks();
+    jest.mocked(logWatering).mockReset();
+    jest.mocked(updatePlantDetails).mockReset();
     jest.mocked(useRoute).mockReturnValue({
       key: "details",
       name: "PlantDetails",
@@ -196,5 +203,92 @@ describe("PlantDetailsScreen watering", () => {
     expect(screen.queryByTestId("watering-splash")).toBeNull();
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(ErrorService.handleError).not.toHaveBeenCalled();
+  });
+
+  describe("editing", () => {
+    const watered = {
+      ...plant,
+      last_watered_date: now - 86_400_000,
+      next_watering_date: calculateNextWateringDate(now - 86_400_000, 3),
+    };
+
+    it("saves only what changed, and moves the due date with the schedule", async () => {
+      jest
+        .mocked(updatePlantDetails)
+        .mockImplementation(async (_h, p, changes) => ({ ...p, ...changes }));
+      renderDetails(mockUser, watered);
+
+      fireEvent.press(screen.getByLabelText("Edit plant"));
+      // The species belongs to the shared library, so it isn't offered.
+      expect(screen.queryByLabelText("Scientific Name input field")).toBeNull();
+      fireEvent.changeText(
+        screen.getByLabelText("Nickname input field"),
+        "Monty"
+      );
+      fireEvent(
+        screen.getByLabelText("Watering Schedule input field"),
+        "onValueChange",
+        "Weekly"
+      );
+      fireEvent.press(screen.getByText("Save"));
+
+      // waitFor polls with Date.now, which is fixed here, so flush instead.
+      await act(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      });
+      expect(screen.queryByText("Edit plant")).toBeNull();
+      expect(updatePlantDetails).toHaveBeenCalledWith(
+        mockHousehold.id,
+        watered,
+        {
+          custom_name: "Monty",
+          custom_watering_schedule: 7,
+          next_watering_date: calculateNextWateringDate(
+            watered.last_watered_date,
+            7
+          ),
+        }
+      );
+    });
+
+    it("keeps what's typed when a housemate waters the plant meanwhile", () => {
+      const { store } = renderDetails(mockUser, watered);
+      fireEvent.press(screen.getByLabelText("Edit plant"));
+      fireEvent.changeText(
+        screen.getByLabelText("Notes input field"),
+        "By the window"
+      );
+
+      act(() => {
+        store.dispatch(updatePlant({ ...watered, last_watered_date: now }));
+      });
+
+      expect(screen.getByLabelText("Notes input field")).toHaveDisplayValue(
+        "By the window"
+      );
+    });
+
+    it("stays open when the save fails", async () => {
+      jest
+        .mocked(updatePlantDetails)
+        .mockRejectedValue(new Error("permission-denied"));
+      renderDetails(mockUser, watered);
+      fireEvent.press(screen.getByLabelText("Edit plant"));
+      fireEvent.changeText(
+        screen.getByLabelText("Nickname input field"),
+        "Monty"
+      );
+      fireEvent.press(screen.getByText("Save"));
+
+      await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+      expect(screen.getByLabelText("Nickname input field")).toHaveDisplayValue(
+        "Monty"
+      );
+    });
+
+    it("isn't offered on a housemate's own plant", () => {
+      renderDetails(mockUser, { ...watered, addedBy: "user2" });
+      expect(screen.queryByLabelText("Edit plant")).toBeNull();
+    });
   });
 });

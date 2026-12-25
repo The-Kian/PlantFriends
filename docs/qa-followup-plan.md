@@ -21,7 +21,7 @@ Line numbers are from `eb8721f` and will drift; search for the names given.
 | --- | -------------------------------------------------------------- | ----------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
 | A   | Leftover small fixes                                           | none                          | S              | Done (no Copy button: expo-clipboard is not a dependency)                                  |
 | B   | Names that stay right                                          | none                          | M              | Done (Kian: deploy functions, two-phone rename check)                                      |
-| C   | Edit a plant, notes, per-plant settings                        | none                          | M–L            | Not started                                                                                |
+| C   | Edit a plant, notes, per-plant settings                        | none                          | M–L            | Done except read-only species fields in the add form and moving delete (steps 2 and 4)     |
 | D   | Watering history and undo                                      | C (shares the details screen) | M              | Not started                                                                                |
 | E   | Household plant rules and invite lifecycle                     | none                          | M              | Done; what a leaving member keeps unchanged (Kian: run rules tests on JDK 21, deploy, TTL) |
 | F   | Reliable reminders                                             | none                          | M              | Done (Kian: deploy functions, delete old index)                                            |
@@ -567,3 +567,9 @@ short design note before coding.
     their first watering is logged.
   - Older "As needed" plants were saved as `null`, the same as "no schedule",
     so they stay weekly until someone picks "As needed" again.
+
+- (December 2026) Session C, left over:
+  - The add form still shows species fields as editable for a species that's
+    already in the library, where changes to them are ignored.
+  - Delete is still the trash icon on the card. Moving it to Plant details
+    would stop mis-taps.

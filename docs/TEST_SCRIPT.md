@@ -43,6 +43,10 @@ ahead (allow 20 for the scheduler).
       shows on Home as due tomorrow, and the reminder comes the next day.
 - [ ] Add a plant with "As needed (check soil)": it's never on Home's list and
       nobody gets a reminder, also after logging a watering.
+- [ ] Edit a plant (pencil on its details): change the nickname, room, notes
+      and schedule. The due date moves with the schedule, and all of it shows
+      on the other phone and after a restart.
+- [ ] B sees no pencil on A's personal plant.
 - [ ] Per-plant reminders off: nobody gets that plant's reminder.
 - [ ] No reminder arrives twice on one phone.
 
