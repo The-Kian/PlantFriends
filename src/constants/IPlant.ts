@@ -68,7 +68,7 @@ export interface IUserPlant {
   next_watering_date?: number | null;
   /** Whether reminders are enabled */
   reminders_enabled?: boolean;
-  /** Custom watering schedule in days */
+  /** Custom watering schedule in days; 0 means as needed (no reminders) */
   custom_watering_schedule?: number | null;
   /** Custom notes added by the user */
   custom_notes?: string;

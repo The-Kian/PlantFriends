@@ -27,14 +27,15 @@ export default function HomeScreen() {
   const { handleDeletePlant } = usePlantManagement();
 
   // Plants due today or tomorrow, overdue ones, and ones never watered (they
-  // have no schedule yet, so they need a first watering), soonest first.
+  // have no due date yet, so they need a first watering), soonest first.
+  // As-needed plants (frequency 0) are never due.
   // "Soon" (2-3 days away) is not counted: a plant watered a minute ago on
   // a 3-day schedule doesn't need water.
   const needsWatering = userPlants
     .map((plant) => ({ plant, progress: getWateringProgress(plant) }))
     .filter(
       ({ progress }) =>
-        progress.daysUntil == null ||
+        (progress.daysUntil == null && progress.frequencyInDays > 0) ||
         progress.status.urgency === "overdue" ||
         progress.status.urgency === "urgent"
     )

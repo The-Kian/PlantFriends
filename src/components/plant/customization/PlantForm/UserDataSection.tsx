@@ -8,6 +8,8 @@ import SwitchField from "@/components/ui/Input/SwitchField";
 import TextInputField from "@/components/ui/Input/TextInputField";
 import { IUserPlant } from "@/constants/IPlant";
 import { useHousehold } from "@/context/household/HouseholdProvider";
+import { LAST_WATERED_OPTIONS } from "@/helpers/plants/firstWatering";
+import { AS_NEEDED } from "@/helpers/plants/wateringCalculations";
 
 interface UserDataSectionProps {
   userData: IUserPlant;
@@ -15,23 +17,31 @@ interface UserDataSectionProps {
     field: K,
     value: IUserPlant[K]
   ) => void;
+  /** What the schedule will be if none is picked, in days. */
+  suggestedDays?: number;
+  /** Days since the last watering, or null when it isn't known. */
+  lastWateredDaysAgo?: number | null;
+  /** Shows "When did you last water it?" when given. */
+  onLastWateredChange?: (daysAgo: number | null) => void;
 }
 
 const UserDataSection = ({
   userData,
   onUserDataChange,
+  suggestedDays,
+  lastWateredDaysAgo = null,
+  onLastWateredChange,
 }: UserDataSectionProps) => {
   const { household } = useHousehold();
   const hasHousemates = (household?.memberIds.length ?? 0) > 1;
 
-  // Map human-readable schedule labels to numeric days (or null for as-needed)
-  const scheduleOptions: { label: string; days: number | null }[] = [
+  const scheduleOptions: { label: string; days: number }[] = [
     { label: "Daily", days: 1 },
     { label: "Every 3 days", days: 3 },
     { label: "Weekly", days: 7 },
     { label: "Bi-weekly", days: 14 },
     { label: "Monthly", days: 30 },
-    { label: "As needed (check soil)", days: null },
+    { label: "As needed (check soil)", days: AS_NEEDED },
   ];
 
   const scheduleLabels = scheduleOptions.map((o) => o.label);
@@ -79,12 +89,33 @@ const UserDataSection = ({
           const found = scheduleOptions.find((o) => o.label === label);
           onUserDataChange(
             "custom_watering_schedule",
-            found ? (found.days as number | null) : null
+            found ? found.days : null
           );
         }}
         options={scheduleLabels}
-        placeholder="Select a watering schedule"
+        placeholder={
+          suggestedDays
+            ? `Suggested: every ${suggestedDays} days`
+            : "Select a watering schedule"
+        }
       />
+      {onLastWateredChange && (
+        <PickerField
+          label="When did you last water it?"
+          value={
+            LAST_WATERED_OPTIONS.find((o) => o.daysAgo === lastWateredDaysAgo)
+              ?.label ?? ""
+          }
+          onValueChange={(label) =>
+            onLastWateredChange(
+              LAST_WATERED_OPTIONS.find((o) => o.label === label)?.daysAgo ??
+                null
+            )
+          }
+          options={LAST_WATERED_OPTIONS.map((o) => o.label)}
+          placeholder="Not sure"
+        />
+      )}
       {hasHousemates && (
         <SwitchField
           label="Shared with the household"

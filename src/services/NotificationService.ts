@@ -98,7 +98,8 @@ export async function cancelAllWateringReminders(): Promise<void> {
 
 /**
  * Clears reminders in the notification tray that no longer apply: the plant
- * has been watered (its next watering is in the future) or is gone. Called
+ * has been watered (its next watering is in the future), has no due date any
+ * more (as needed), or is gone. Called
  * whenever the household's plants change, so a housemate watering a plant
  * clears the reminder on everyone's phone.
  */
@@ -124,7 +125,8 @@ export async function dismissStaleReminders(
           const plant = byId.get(data.plantId);
           return (
             !plant ||
-            (plant.next_watering_date != null && plant.next_watering_date > now)
+            plant.next_watering_date == null ||
+            plant.next_watering_date > now
           );
         })
         .map((notification) =>

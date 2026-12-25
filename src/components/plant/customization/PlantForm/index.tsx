@@ -9,6 +9,8 @@ import { ThemedText } from "@/components/ui/Text/ThemedText";
 import { ThemedView } from "@/components/ui/Views/ThemedView";
 import { IPlant, IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
+import { firstWateringDates } from "@/helpers/plants/firstWatering";
+import { getWateringFrequencyInDays } from "@/helpers/plants/wateringCalculations";
 
 import GeneralInfoSection from "./GeneralInfoSection";
 import UserDataSection from "./UserDataSection";
@@ -44,6 +46,10 @@ const PlantForm = ({
       id: uuid.v4().toString(),
       custom_attributes: {},
     }
+  );
+
+  const [lastWateredDaysAgo, setLastWateredDaysAgo] = useState<number | null>(
+    null
   );
 
   useEffect(() => {
@@ -116,6 +122,14 @@ const PlantForm = ({
       userId: user?.uid || "",
       plantId: finalPlantData.id,
       id: userData.id || uuid.v4().toString(),
+      ...firstWateringDates(
+        lastWateredDaysAgo,
+        getWateringFrequencyInDays(
+          userData.custom_watering_schedule,
+          finalPlantData.watering_frequency,
+          finalPlantData.scientific_name
+        )
+      ),
     } as IUserPlant;
 
     await onSave(finalUserData, finalPlantData);
@@ -137,6 +151,16 @@ const PlantForm = ({
           <UserDataSection
             userData={userData}
             onUserDataChange={handleUserDataChange}
+            suggestedDays={getWateringFrequencyInDays(
+              null,
+              customizations.watering_frequency,
+              customizations.scientific_name
+            )}
+            lastWateredDaysAgo={lastWateredDaysAgo}
+            onLastWateredChange={(daysAgo) => {
+              onEdit?.();
+              setLastWateredDaysAgo(daysAgo);
+            }}
           />
         )}
         <View style={styles.buttonContainer}>

@@ -33,6 +33,7 @@ describe("NotificationService", () => {
       .mocked(Notifications.getPresentedNotificationsAsync)
       .mockResolvedValueOnce([
         presented("watered", { plantId: "a", type: "due" }),
+        presented("as-needed", { plantId: "c", type: "due" }),
         presented("still-due", { plantId: "b", type: "nudge" }),
         presented("deleted", { plantId: "gone", type: "due" }),
         presented("housemate", { plantId: "a", type: "watered" }),
@@ -42,6 +43,7 @@ describe("NotificationService", () => {
       [
         { ...mockUserPlant, id: "a", next_watering_date: NOW + 1 },
         { ...mockUserPlant, id: "b", next_watering_date: NOW - 1 },
+        { ...mockUserPlant, id: "c", next_watering_date: null },
       ],
       NOW
     );
@@ -49,7 +51,7 @@ describe("NotificationService", () => {
     const dismissed = jest
       .mocked(Notifications.dismissNotificationAsync)
       .mock.calls.map(([id]) => id);
-    expect(dismissed.sort()).toEqual(["deleted", "watered"]);
+    expect(dismissed.sort()).toEqual(["as-needed", "deleted", "watered"]);
   });
 
   it("reads the permission without asking", async () => {

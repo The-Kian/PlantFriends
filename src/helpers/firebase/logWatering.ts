@@ -35,7 +35,9 @@ function logWatering(
   const now = Date.now();
   const watering = {
     last_watered_date: now,
-    next_watering_date: calculateNextWateringDate(now, frequencyDays),
+    // An as-needed plant (frequency 0) has no due date, so no reminder.
+    next_watering_date:
+      frequencyDays > 0 ? calculateNextWateringDate(now, frequencyDays) : null,
     last_watered_by: waterer.uid,
     last_watered_by_name: waterer.displayName,
   };

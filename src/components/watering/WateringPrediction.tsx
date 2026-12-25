@@ -19,6 +19,10 @@ interface WateringPredictionProps {
   lastWateredBy?: string | null;
   wateringFrequency?: number | null;
   customSchedule?: number | null;
+  /** The plant's stored due date, which its reminder is planned from. */
+  nextWatering?: number | null;
+  /** Picks a sensible default when the species has no watering frequency. */
+  scientificNames?: string[];
   onLogWatering: () => void;
 }
 
@@ -27,6 +31,8 @@ export function WateringPrediction({
   lastWateredBy,
   wateringFrequency,
   customSchedule,
+  nextWatering,
+  scientificNames,
   onLogWatering,
 }: WateringPredictionProps) {
   const { colors, radius, shadow } = useTheme();
@@ -34,7 +40,8 @@ export function WateringPrediction({
     custom_watering_schedule: customSchedule ?? null,
     watering_frequency: wateringFrequency ?? null,
     last_watered_date: lastWatered ?? null,
-    next_watering_date: null,
+    next_watering_date: nextWatering ?? null,
+    scientific_name: scientificNames,
   });
 
   const cardStyle = [
@@ -105,13 +112,13 @@ export function WateringPrediction({
       "Next watering",
       nextWateringDate ? formatDate(nextWateringDate) : "Not scheduled",
     ],
-  ];
-  if (frequencyInDays > 0) {
-    rows.push([
+    [
       "Frequency",
-      `Every ${frequencyInDays} day${frequencyInDays === 1 ? "" : "s"}`,
-    ]);
-  }
+      frequencyInDays > 0
+        ? `Every ${frequencyInDays} day${frequencyInDays === 1 ? "" : "s"}`
+        : "As needed",
+    ],
+  ];
 
   return (
     <View style={cardStyle}>

@@ -54,6 +54,34 @@ describe("WateringPrediction", () => {
     expect(screen.getByText("Log Watering")).toBeTruthy();
   });
 
+  it("shows the stored due date, which the reminder uses", () => {
+    const day = 24 * 60 * 60 * 1000;
+    render(
+      <WateringPrediction
+        lastWatered={fixedNow.getTime() - day}
+        wateringFrequency={7}
+        nextWatering={fixedNow.getTime() + 3 * day}
+        onLogWatering={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText("Water in 3 days")).toBeTruthy();
+  });
+
+  it("shows an as-needed plant without a due date", () => {
+    render(
+      <WateringPrediction
+        lastWatered={fixedNow.getTime()}
+        customSchedule={0}
+        onLogWatering={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText("Water when the soil is dry")).toBeTruthy();
+    expect(screen.getByText("As needed")).toBeTruthy();
+    expect(screen.getByText("Not scheduled")).toBeTruthy();
+  });
+
   it("shows overdue status for past due dates", () => {
     const onLog = jest.fn();
 

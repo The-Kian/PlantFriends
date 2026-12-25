@@ -2,6 +2,56 @@
 export const MILLIS_PER_DAY = 1000 * 60 * 60 * 24;
 export const SOON_THRESHOLD_DAYS = 3; // within 3 days is considered "soon"
 
+/**
+ * A `custom_watering_schedule` of 0 means "as needed": the person checks the
+ * soil themselves, so there is no due date and no reminder. Null means no
+ * schedule was chosen, and the species' own frequency (or a week) is used.
+ */
+export const AS_NEEDED = 0;
+
+/** For species with no watering data that aren't in DROUGHT_TOLERANT_GENERA. */
+export const DEFAULT_WATERING_DAYS = 7;
+
+/** For species with no watering data that store water. */
+export const DROUGHT_TOLERANT_WATERING_DAYS = 14;
+
+// Desert cacti, succulents and other houseplants that rot when watered every
+// week. Trefle's search results carry no watering data, so without this a
+// cactus gets the same weekly default as a fern. Forest cacti (Schlumbergera,
+// Rhipsalis) are left out on purpose: they like more water.
+const DROUGHT_TOLERANT_GENERA = new Set([
+  "adenium",
+  "aeonium",
+  "agave",
+  "aloe",
+  "astrophytum",
+  "beaucarnea",
+  "cereus",
+  "cotyledon",
+  "crassula",
+  "dracaena",
+  "echeveria",
+  "echinocactus",
+  "echinopsis",
+  "ferocactus",
+  "gasteria",
+  "graptopetalum",
+  "gymnocalycium",
+  "haworthia",
+  "haworthiopsis",
+  "kalanchoe",
+  "lithops",
+  "mammillaria",
+  "opuntia",
+  "pachyphytum",
+  "parodia",
+  "rebutia",
+  "sansevieria",
+  "sedum",
+  "sempervivum",
+  "zamioculcas",
+]);
+
 export type WateringUrgency = "overdue" | "urgent" | "soon" | "ok";
 
 export interface WateringStatus {
@@ -79,16 +129,22 @@ export function getWateringStatus(daysUntil: number): WateringStatus {
 
 /**
  * Get watering frequency in days from custom schedule or base frequency
- * Priority: customSchedule > baseFrequency > default (7 days)
+ * Priority: customSchedule > baseFrequency > a default for the species' genus
  *
  * @param customSchedule - Custom schedule in days (number)
  * @param baseFrequency - Base watering frequency from plant data
- * @returns Frequency in days (always returns a number, defaults to 7)
+ * @param scientificNames - Used to pick the default when there's no frequency
+ * @returns Frequency in days, or 0 (AS_NEEDED) when there is no schedule
  */
 export function getWateringFrequencyInDays(
   customSchedule?: number | null,
-  baseFrequency?: number | null
+  baseFrequency?: number | null,
+  scientificNames?: string[] | null
 ): number {
+  if (customSchedule === AS_NEEDED) {
+    return AS_NEEDED;
+  }
+
   // Priority 1: Use custom schedule if provided
   if (customSchedule != null && customSchedule > 0) {
     return customSchedule;
@@ -99,6 +155,11 @@ export function getWateringFrequencyInDays(
     return baseFrequency;
   }
 
-  // Default: Return 7 days as fallback
-  return 7;
+  // Priority 3: No data, so go by what kind of plant it is
+  const isDroughtTolerant = (scientificNames ?? []).some((name) =>
+    DROUGHT_TOLERANT_GENERA.has(name.trim().split(/\s+/)[0].toLowerCase())
+  );
+  return isDroughtTolerant
+    ? DROUGHT_TOLERANT_WATERING_DAYS
+    : DEFAULT_WATERING_DAYS;
 }

@@ -63,6 +63,21 @@ describe("HomeScreen", () => {
     expect(screen.getByText("All caught up")).toBeTruthy();
   });
 
+  it("never lists an as-needed plant", () => {
+    renderWithProviders(<HomeScreen />, {
+      preloadedState: {
+        userPlants: [
+          plantWith("a", {
+            custom_watering_schedule: 0,
+            last_watered_date: null,
+          }),
+        ],
+      },
+    });
+
+    expect(screen.getByText("All caught up")).toBeTruthy();
+  });
+
   it("lists overdue and never-watered plants", () => {
     renderWithProviders(<HomeScreen />, {
       preloadedState: {
