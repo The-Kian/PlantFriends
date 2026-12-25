@@ -16,6 +16,7 @@ const {
   deleteDoc,
   deleteField,
   setLogLevel,
+  writeBatch,
 } = require("firebase/firestore");
 
 const ALICE = "alice";
@@ -185,6 +186,14 @@ describe("Household plants", () => {
     next_watering_date: Date.now() + 1,
     last_watered_by: BOB,
     last_watered_by_name: "Bob",
+    snoozed_until: null,
+    snoozed_by: null,
+  });
+
+  const snooze = (until = Date.now() + 1) => ({
+    next_watering_date: until,
+    snoozed_until: until,
+    snoozed_by: BOB,
   });
 
   // p1 is Alice's personal plant; "shared" is looked after by both of them;
@@ -228,6 +237,36 @@ describe("Household plants", () => {
     await assertSucceeds(updateDoc(p(BOB, "shared"), watering()));
     await assertSucceeds(updateDoc(p(BOB, "shared"), { last_watered_date: Date.now() }));
     await assertSucceeds(updateDoc(p(BOB, "shared"), { next_watering_date: null }));
+  });
+
+  test("any member can snooze a shared plant, but not a housemate's own", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      // Bob is a member but not a carer.
+      await setDoc(
+        doc(ctx.firestore(), "Households/h1/Plants/shared"),
+        plant({ id: "shared", shared: true, carerIds: [ALICE] }),
+      );
+    });
+    await assertSucceeds(updateDoc(p(BOB, "shared"), snooze()));
+    await assertSucceeds(updateDoc(p(BOB, "bobs"), snooze()));
+    await assertFails(updateDoc(p(BOB), snooze()));
+    await assertFails(updateDoc(p(EVE, "shared"), snooze()));
+  });
+
+  test("25 plants can be watered in one batch", async () => {
+    const ids = Array.from({ length: 25 }, (_, i) => `many${i}`);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const id of ids) {
+        await setDoc(
+          doc(ctx.firestore(), `Households/h1/Plants/${id}`),
+          plant({ id, shared: true, carerIds: [ALICE] }),
+        );
+      }
+    });
+    const firestore = db(BOB);
+    const batch = writeBatch(firestore);
+    ids.forEach((id) => batch.update(doc(firestore, `Households/h1/Plants/${id}`), watering()));
+    await assertSucceeds(batch.commit());
   });
 
   test("a carer can edit a shared plant they look after", async () => {
@@ -314,6 +353,8 @@ describe("Household plants", () => {
     await assertFails(updateDoc(p(ALICE), { custom_notes: "x".repeat(2001) }));
     await assertFails(updateDoc(p(ALICE), { last_watered_date: "yesterday" }));
     await assertFails(updateDoc(p(ALICE), { next_watering_date: true }));
+    await assertFails(updateDoc(p(ALICE), { snoozed_until: "tomorrow" }));
+    await assertFails(updateDoc(p(ALICE), { snoozed_by: 5 }));
     await assertFails(updateDoc(p(ALICE), { date_added: "today" }));
     await assertFails(updateDoc(p(ALICE), { shared: "yes" }));
     await assertFails(setDoc(p(ALICE, "p2"), plant({ location: "x".repeat(101) })));

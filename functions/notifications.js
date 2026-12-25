@@ -2,8 +2,9 @@
  * Shared-care notifications.
  *
  * onPlantWritten — when someone waters a plant, tells its other carers it's
- * done ("Kian watered your Monstera"), so nobody waters it twice. It also
- * plans the plant's next watering reminder (./reminders.js).
+ * done ("Kian watered your Monstera"), so nobody waters it twice. Plants
+ * watered together ("Water all") make one message. It also plans the plant's
+ * next watering reminder (./reminders.js).
  *
  * See docs/household-sharing-plan.md.
  */
@@ -16,10 +17,33 @@ const { basePlantName, householdTimeZone } = require("./lookups");
 const { inQuietHours } = require("./notifyAt");
 const { sendToUsers } = require("./push");
 const { planReminder } = require("./reminders");
-const { plantName, isWatering, wateredMessages } = require("./plantMessages");
+const {
+  groupedWateredMessages,
+  isWatering,
+  plantName,
+} = require("./plantMessages");
+
+/**
+ * The plants watered together with this one, itself included. "Water all"
+ * writes them in one batch with one timestamp, so they share the time and the
+ * person. Sorted by ID.
+ */
+async function wateringGroup(db, householdId, after) {
+  const snap = await db
+    .collection(`Households/${householdId}/Plants`)
+    .where("last_watered_date", "==", after.last_watered_date)
+    .get();
+  return snap.docs
+    .map((doc) => ({ id: doc.id, plant: doc.data() }))
+    .filter(({ plant }) => plant.last_watered_by === after.last_watered_by)
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+}
 
 /**
  * Sends the "already watered" pushes for one write to a household plant.
+ * This runs once for each plant in a group, so only the run for the first
+ * plant sends anything. If the group changes between runs (an undo, say) a
+ * message can be missed or sent twice; that's rare and harmless.
  * Returns how many phones were notified.
  */
 async function notifyWatering({
@@ -33,20 +57,26 @@ async function notifyWatering({
 }) {
   if (!isWatering(before, after)) return 0;
 
-  const [timeZone, baseName] = await Promise.all([
-    householdTimeZone(db, householdId),
-    basePlantName(db, after),
-  ]);
+  const timeZone = await householdTimeZone(db, householdId);
   // Quiet hours (21:00 to 08:00 in the household's time zone) apply here too.
   // These pushes are dropped, not held until 08:00: "Sam watered the Monstera"
   // would be hours old by then and no use to anyone, and the plant's next
   // reminder is already planned from the new due date.
   if (inQuietHours(now, timeZone)) return 0;
-  const messages = wateredMessages({
-    plant: after,
-    plantId,
+
+  const group = await wateringGroup(db, householdId, after);
+  if (group.length === 0 || group[0].id !== plantId) return 0;
+
+  const items = await Promise.all(
+    group.map(async ({ id, plant }) => ({
+      id,
+      plant,
+      name: plantName(plant, await basePlantName(db, plant)),
+    }))
+  );
+  const messages = groupedWateredMessages({
+    items,
     householdId,
-    name: plantName(after, baseName),
     now,
     timeZone,
   });

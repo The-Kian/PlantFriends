@@ -1,4 +1,10 @@
-const { DAY_MS, plantName, isWatering, wateredMessages } = require("./plantMessages");
+const {
+  DAY_MS,
+  plantName,
+  isWatering,
+  wateredMessages,
+  groupedWateredMessages,
+} = require("./plantMessages");
 
 const NOW = Date.parse("2026-10-05T10:00:00Z"); // a Monday, 11:00 in London
 const TZ = "Europe/London";
@@ -47,6 +53,19 @@ describe("isWatering", () => {
     expect(isWatering(undefined, samsMonstera)).toBe(false);
   });
 
+  it("is false when an undo puts an earlier watering back", () => {
+    const sams = {
+      ...samsMonstera,
+      last_watered_date: NOW - 7 * DAY_MS,
+      last_watered_by: "alex",
+    };
+    expect(isWatering(samsMonstera, sams)).toBe(false);
+  });
+
+  it("is true for a plant's first watering", () => {
+    expect(isWatering({ ...samsMonstera, last_watered_date: null }, samsMonstera)).toBe(true);
+  });
+
   it("ignores a watering with nobody recorded", () => {
     const before = { ...samsMonstera, last_watered_date: NOW - DAY_MS };
     expect(isWatering(before, { ...samsMonstera, last_watered_by: null })).toBe(false);
@@ -91,6 +110,63 @@ describe("wateredMessages", () => {
     expect(wateredMessages({ plant, name: "Monstera", ...ids })[0].message.body).toBe(
       "No need to water it.",
     );
+  });
+});
+
+describe("groupedWateredMessages", () => {
+  const args = { householdId: "h1", now: NOW, timeZone: TZ };
+  const pothos = { id: "p1", plant: sharedPothos, name: "Pothos" };
+  const fern = { id: "p2", plant: sharedPothos, name: "Fern" };
+  const monstera = { id: "p3", plant: samsMonstera, name: "Monstera" };
+
+  it("sends one plant's usual message when only one was watered", () => {
+    expect(groupedWateredMessages({ items: [pothos], ...args })).toEqual(
+      wateredMessages({ plant: sharedPothos, name: "Pothos", plantId: "p1", ...args }),
+    );
+  });
+
+  it("gives each housemate one message, counting only plants they look after", () => {
+    const messages = groupedWateredMessages({ items: [pothos, fern, monstera], ...args });
+
+    expect(messages).toEqual([
+      {
+        uids: ["sam"],
+        message: {
+          title: "Kian watered 3 plants 💧",
+          body: "No need to water them.",
+          data: { householdId: "h1", type: "watered" },
+        },
+      },
+      {
+        uids: ["alex"],
+        message: {
+          title: "Kian watered 2 plants 💧",
+          body: "No need to water them.",
+          data: { householdId: "h1", type: "watered" },
+        },
+      },
+    ]);
+  });
+
+  it("names the plant for a housemate who looks after only one of them", () => {
+    const kians = {
+      id: "p4",
+      plant: { ...samsMonstera, addedBy: "kian", carerIds: ["kian"] },
+      name: "Cactus",
+    };
+    const messages = groupedWateredMessages({ items: [kians, monstera], ...args });
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].uids).toEqual(["sam"]);
+    expect(messages[0].message.title).toBe("Kian watered your Monstera 💧");
+    expect(messages[0].message.data.plantId).toBe("p3");
+  });
+
+  it("sends nothing when nobody else looks after the plants", () => {
+    const own = { ...samsMonstera, addedBy: "kian", carerIds: ["kian"] };
+    expect(
+      groupedWateredMessages({ items: [{ id: "p1", plant: own, name: "Cactus" }], ...args }),
+    ).toEqual([]);
   });
 });
 
