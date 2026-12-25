@@ -95,14 +95,19 @@
       "source-map-js@<2": "^1.2.2",
       "compression@<2": "^1.8.2",
       "shell-quote@<2": "^1.11.0",
-      "node-forge@<2": "^1.4.3"
+      "node-forge@<2": "^1.4.3",
+      "cross-spawn@>=7 <8": "^7.1.1",
+      "websocket-driver@<1": "^0.8.3",
+      "ws@>=7 <8": "^7.5.14",
+      "ws@>=8 <9": "^8.23.0"
     },
     "auditConfig": {
       "ignoreGhsas": [
         "GHSA-5p2g-fcmc-qvqq",
         "GHSA-w3rx-r6r6-pgpr",
         "GHSA-mrhx-c7xc-m3w5",
-        "GHSA-qr28-fpjm-wq7f"
+        "GHSA-qr28-fpjm-wq7f",
+        "GHSA-wp8c-jm64-5g84"
       ]
     }
   }

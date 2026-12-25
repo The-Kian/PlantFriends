@@ -10,15 +10,10 @@ import { HouseholdContext } from "@/context/household/HouseholdProvider";
 import getUserPlantData from "@/helpers/firebase/getUserPlantData";
 import removeUserPlantFromFirebase from "@/helpers/firebase/removeUserPlantFromFirebase";
 import savePlantToFirebase from "@/helpers/firebase/savePlantToFirebase";
-import saveUserPlantToFirebase from "@/helpers/firebase/saveToFirebase/saveUserPlantToFirebase";
+import updatePlantDetails from "@/helpers/firebase/updatePlantDetails";
 import ErrorService from "@/services/ErrorService";
 import { registerForPush } from "@/services/PushRegistration";
-import {
-  addPlant,
-  deletePlant,
-  updatePlant,
-  upsertPlant,
-} from "@/store/userPlantsSlice";
+import { addPlant, deletePlant, upsertPlant } from "@/store/userPlantsSlice";
 import mockAuthContextValue from "@/test-utils/MockAuthContextValue";
 import mockUser from "@/test-utils/MockFirebaseUser";
 import {
@@ -36,7 +31,7 @@ jest.mock("@/services/PushRegistration", () => ({
 jest.mock("@/helpers/firebase/savePlantToFirebase");
 jest.mock("@/helpers/firebase/getUserPlantData");
 jest.mock("@/helpers/firebase/removeUserPlantFromFirebase");
-jest.mock("@/helpers/firebase/saveToFirebase/saveUserPlantToFirebase");
+jest.mock("@/helpers/firebase/updatePlantDetails");
 jest.mock("@/services/ErrorService");
 
 describe("usePlantManagement", () => {
@@ -60,7 +55,6 @@ describe("usePlantManagement", () => {
     jest.mocked(getUserPlantData).mockResolvedValue(mockUserPlant);
     jest.mocked(savePlantToFirebase).mockResolvedValue(mockUserPlant);
     jest.mocked(removeUserPlantFromFirebase).mockResolvedValue(true);
-    jest.mocked(saveUserPlantToFirebase).mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -271,79 +265,54 @@ describe("usePlantManagement", () => {
   });
 
   describe("handleUpdatePlant", () => {
-    const updatedPlant = { ...mockUserPlant, custom_name: "New Name" };
+    const changes = { custom_name: "New Name" };
+    const updatedPlant = { ...mockUserPlant, ...changes };
 
-    it("waits for persistence before updating Redux and local state", async () => {
-      let resolveWrite!: (saved: boolean) => void;
-      jest.mocked(saveUserPlantToFirebase).mockReturnValue(
-        new Promise((resolve) => {
-          resolveWrite = resolve;
-        })
-      );
+    it("writes only the changes and leaves Redux to the plants listener", async () => {
+      jest.mocked(updatePlantDetails).mockResolvedValue(updatedPlant);
       const { result } = renderManagement();
-      let pendingUpdate!: Promise<boolean>;
-      act(() => {
-        pendingUpdate = result.current.handleUpdatePlant(updatedPlant);
+      await act(async () => {
+        expect(
+          await result.current.handleUpdatePlant(mockUserPlant, changes)
+        ).toBe(true);
       });
-      expect(saveUserPlantToFirebase).toHaveBeenCalledWith(
-        updatedPlant,
-        mockUser,
-        mockHousehold
+      expect(updatePlantDetails).toHaveBeenCalledWith(
+        mockHousehold.id,
+        mockUserPlant,
+        changes
       );
       expect(mockDispatch).not.toHaveBeenCalled();
-      expect(result.current.userPlant).toBeNull();
-
-      await act(async () => {
-        resolveWrite(true);
-        expect(await pendingUpdate).toBe(true);
-      });
-      expect(mockDispatch).toHaveBeenCalledTimes(1);
-      expect(mockDispatch).toHaveBeenCalledWith(updatePlant(updatedPlant));
       expect(result.current.userPlant).toEqual(updatedPlant);
     });
 
-    it.each([false, "reject"])(
-      "does not update state after a failed write (%s)",
-      async (failure) => {
-        const error = new Error("Failed to update plant");
-        if (failure === false) {
-          jest.mocked(saveUserPlantToFirebase).mockResolvedValue(false);
-        } else {
-          jest.mocked(saveUserPlantToFirebase).mockRejectedValue(error);
-        }
-        const { result } = renderManagement();
-        await act(async () => {
-          await result.current.handleSelectPlant(mockPlant);
-        });
-        await act(async () => {
-          expect(await result.current.handleUpdatePlant(updatedPlant)).toBe(
-            false
-          );
-        });
-        expect(saveUserPlantToFirebase).toHaveBeenCalledWith(
-          updatedPlant,
-          mockUser,
-          mockHousehold
-        );
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(result.current.userPlant).toEqual(mockUserPlant);
-        expect(ErrorService.handleError).toHaveBeenCalledTimes(1);
-        expect(ErrorService.handleError).toHaveBeenCalledWith(
-          failure === false ? "Failed to update plant in firebase" : error,
-          "Update Plant"
-        );
-      }
-    );
+    it("reports a failed write once and keeps the plant as it was", async () => {
+      const error = new Error("Failed to update plant");
+      jest.mocked(updatePlantDetails).mockRejectedValue(error);
+      const { result } = renderManagement();
+      await act(async () => {
+        await result.current.handleSelectPlant(mockPlant);
+      });
+      await act(async () => {
+        expect(
+          await result.current.handleUpdatePlant(mockUserPlant, changes)
+        ).toBe(false);
+      });
+      expect(result.current.userPlant).toEqual(mockUserPlant);
+      expect(ErrorService.handleError).toHaveBeenCalledTimes(1);
+      expect(ErrorService.handleError).toHaveBeenCalledWith(
+        error,
+        "Update Plant"
+      );
+    });
 
-    it("returns false without writing or dispatching when unauthenticated", async () => {
+    it("returns false without writing when unauthenticated", async () => {
       const { result } = renderManagement(null);
       await act(async () => {
-        expect(await result.current.handleUpdatePlant(updatedPlant)).toBe(
-          false
-        );
+        expect(
+          await result.current.handleUpdatePlant(mockUserPlant, changes)
+        ).toBe(false);
       });
-      expect(saveUserPlantToFirebase).not.toHaveBeenCalled();
-      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(updatePlantDetails).not.toHaveBeenCalled();
     });
   });
 });

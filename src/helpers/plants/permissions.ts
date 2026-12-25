@@ -6,7 +6,7 @@ import { IUserPlant } from "@/constants/IPlant";
  * refuse. Keep the two in step.
  *
  * - Whoever added a plant, and its carers, may edit and delete it.
- * - Any other member may log a watering on a shared plant, and delete it.
+ * - Any other member may water or snooze a shared plant, and delete it.
  * - A housemate's personal plant is theirs alone.
  */
 export function isCarer(plant: IUserPlant, uid: string | undefined): boolean {
@@ -19,6 +19,14 @@ export function canEditPlant(
   uid: string | undefined
 ): boolean {
   return isCarer(plant, uid);
+}
+
+/** Watering, snoozing and undoing either: the fields in `WateringFields`. */
+export function canWaterPlant(
+  plant: IUserPlant,
+  uid: string | undefined
+): boolean {
+  return isCarer(plant, uid) || (Boolean(uid) && plant.shared === true);
 }
 
 export function canRemovePlant(

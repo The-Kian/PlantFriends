@@ -3,7 +3,8 @@ import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { IHousehold, IUserPlant, IPlant } from "@/constants/IPlant";
 import removeUserPlantFromFirebase from "@/helpers/firebase/removeUserPlantFromFirebase";
 import savePlantToFirebase from "@/helpers/firebase/savePlantToFirebase";
-import saveUserPlantToFirebase from "@/helpers/firebase/saveToFirebase/saveUserPlantToFirebase";
+import updatePlantDetails from "@/helpers/firebase/updatePlantDetails";
+import { PlantChanges } from "@/helpers/plants/plantEdits";
 
 const usePlantPersistence = (
   user: FirebaseAuthTypes.User | null,
@@ -24,10 +25,11 @@ const usePlantPersistence = (
   };
 
   const persistUpdatePlant = async (
-    userPlant: IUserPlant
-  ): Promise<boolean> => {
-    if (!user || !household) return false;
-    return await saveUserPlantToFirebase(userPlant, user, household);
+    userPlant: IUserPlant,
+    changes: PlantChanges
+  ): Promise<IUserPlant | null> => {
+    if (!user || !household) return null;
+    return await updatePlantDetails(household.id, userPlant, changes);
   };
 
   return {

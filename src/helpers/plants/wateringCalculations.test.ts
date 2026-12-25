@@ -81,6 +81,23 @@ describe("wateringCalculations", () => {
     expect(getWateringFrequencyInDays(undefined, undefined)).toBe(7);
   });
 
+  test("getWateringFrequencyInDays keeps as needed apart from no schedule", () => {
+    expect(getWateringFrequencyInDays(0, 10)).toBe(0);
+    expect(getWateringFrequencyInDays(null, 0)).toBe(7);
+  });
+
+  test("getWateringFrequencyInDays waters succulents less when there's no data", () => {
+    expect(getWateringFrequencyInDays(null, 0, ["Aloe vera"])).toBe(14);
+    expect(getWateringFrequencyInDays(null, 0, ["Monstera deliciosa"])).toBe(7);
+    // A forest cactus, which likes more water than a desert one.
+    expect(
+      getWateringFrequencyInDays(null, 0, ["Schlumbergera truncata"])
+    ).toBe(7);
+    // Real data and the person's own choice both win.
+    expect(getWateringFrequencyInDays(null, 10, ["Aloe vera"])).toBe(10);
+    expect(getWateringFrequencyInDays(3, 0, ["Aloe vera"])).toBe(3);
+  });
+
   test("MILLIS_PER_DAY constant equals 24h in ms", () => {
     expect(MILLIS_PER_DAY).toBe(1000 * 60 * 60 * 24);
   });

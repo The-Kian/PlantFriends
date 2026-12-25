@@ -7,16 +7,12 @@ import { IPlant, IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
 import getUserPlantData from "@/helpers/firebase/getUserPlantData";
+import { PlantChanges } from "@/helpers/plants/plantEdits";
 import usePlantCustomizations from "@/hooks/plants/usePlantCustomizations";
 import usePlantPersistence from "@/hooks/plants/usePlantPersistence";
 import ErrorService from "@/services/ErrorService";
 import { registerForPush } from "@/services/PushRegistration";
-import {
-  addPlant,
-  deletePlant,
-  updatePlant,
-  upsertPlant,
-} from "@/store/userPlantsSlice";
+import { addPlant, deletePlant, upsertPlant } from "@/store/userPlantsSlice";
 
 export const usePlantManagement = () => {
   const { user } = useContext(AuthContext);
@@ -114,9 +110,12 @@ export const usePlantManagement = () => {
     }
   };
 
-  const handleUpdatePlant = async (updatedPlant: IUserPlant) => {
+  const handleUpdatePlant = async (
+    plant: IUserPlant,
+    changes: PlantChanges
+  ) => {
     try {
-      const updated = await persistUpdatePlant(updatedPlant);
+      const updated = await persistUpdatePlant(plant, changes);
       if (!updated) {
         ErrorService.handleError(
           "Failed to update plant in firebase",
@@ -125,8 +124,9 @@ export const usePlantManagement = () => {
         return false;
       }
 
-      dispatch(updatePlant(updatedPlant));
-      setUserPlant(updatedPlant);
+      // The household's live listener updates the list. Dispatching this copy
+      // could put back a due date that a housemate's watering just moved.
+      setUserPlant(updated);
       return true;
     } catch (error) {
       ErrorService.handleError(error, "Update Plant");
