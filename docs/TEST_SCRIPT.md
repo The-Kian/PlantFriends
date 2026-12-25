@@ -39,6 +39,10 @@ ahead (allow 20 for the scheduler).
 - [ ] **Quiet hours:** a plant due at 22:00 reminds at about 08:00, not
       overnight.
 - [ ] **Watering reminders** off on one phone: that phone gets none.
+- [ ] Add a plant and leave "When did you last water it?" on "Not sure": it
+      shows on Home as due tomorrow, and the reminder comes the next day.
+- [ ] Add a plant with "As needed (check soil)": it's never on Home's list and
+      nobody gets a reminder, also after logging a watering.
 - [ ] Per-plant reminders off: nobody gets that plant's reminder.
 - [ ] No reminder arrives twice on one phone.
 

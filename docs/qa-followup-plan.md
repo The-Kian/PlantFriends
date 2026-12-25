@@ -556,3 +556,14 @@ short design note before coding.
 - A throwaway account (credentials in `.env.local` as `E2E_EMAIL_B` and
   `E2E_PASSWORD_B`) exists in Firebase Auth. Keep it for the Maestro
   `invite-and-join` flow, or delete it in the console.
+
+- (December 2026) Fixed in the reminder fixes PR: a new plant got no
+  reminder until its first watering was logged, "As needed" fell back to the
+  weekly default, species without watering data were always weekly, and the
+  form for adding a plant by hand lost what was typed whenever it re-rendered.
+  Two things are left:
+  - Plants added before that PR and never watered still have no
+    `next_watering_date`. Home lists them, but they get no reminder until
+    their first watering is logged.
+  - Older "As needed" plants were saved as `null`, the same as "no schedule",
+    so they stay weekly until someone picks "As needed" again.

@@ -120,4 +120,15 @@ describe("logWatering", () => {
     await Promise.resolve();
     expect(onWaiting).not.toHaveBeenCalled();
   });
+
+  it("sets no due date for an as-needed plant", () => {
+    const result = logWatering(
+      "household1",
+      mockUserPlant,
+      { uid: "user1", displayName: "Kian" },
+      0
+    );
+    expect(result.next_watering_date).toBeNull();
+    expect(result.last_watered_date).toEqual(expect.any(Number));
+  });
 });

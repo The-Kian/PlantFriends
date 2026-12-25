@@ -86,4 +86,37 @@ describe("GeneralInfoSection", () => {
       7
     );
   });
+
+  it("saves As needed as 0, not as no schedule", () => {
+    renderComponent();
+    fireEvent(
+      screen.getByLabelText("Watering Schedule input field"),
+      "onValueChange",
+      "As needed (check soil)"
+    );
+
+    expect(mockOnUserDataChange).toHaveBeenCalledWith(
+      "custom_watering_schedule",
+      0
+    );
+  });
+
+  it("asks when the plant was last watered only when it's being added", () => {
+    const label = "When did you last water it? input field";
+    const onLastWateredChange = jest.fn();
+    const { rerender } = renderComponent();
+    expect(screen.queryByLabelText(label)).toBeNull();
+
+    rerender(
+      <UserDataSection
+        userData={mockUserData}
+        onUserDataChange={mockOnUserDataChange}
+        onLastWateredChange={onLastWateredChange}
+      />
+    );
+    fireEvent(screen.getByLabelText(label), "onValueChange", "Yesterday");
+    expect(onLastWateredChange).toHaveBeenLastCalledWith(1);
+    fireEvent(screen.getByLabelText(label), "onValueChange", "");
+    expect(onLastWateredChange).toHaveBeenLastCalledWith(null);
+  });
 });

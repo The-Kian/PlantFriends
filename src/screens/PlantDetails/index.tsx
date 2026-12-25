@@ -20,7 +20,10 @@ import logWatering from "@/helpers/firebase/logWatering";
 import setPlantSharing from "@/helpers/firebase/setPlantSharing";
 import { displayNameFor } from "@/helpers/household/setupHousehold";
 import { registerWithExplanation } from "@/helpers/notifications/registerWithExplanation";
-import { getWateringFrequencyInDays } from "@/helpers/plants/wateringCalculations";
+import {
+  AS_NEEDED,
+  getWateringFrequencyInDays,
+} from "@/helpers/plants/wateringCalculations";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
 import { useTheme } from "@/hooks/utils/useTheme";
 import ErrorService from "@/services/ErrorService";
@@ -109,7 +112,8 @@ const PlantDetailsScreen = () => {
 
       const frequency = getWateringFrequencyInDays(
         userPlant.custom_watering_schedule ?? null,
-        mergedPlant?.watering_frequency
+        mergedPlant?.watering_frequency,
+        mergedPlant?.scientific_name
       );
 
       // Only the watering fields are written, so a housemate's edit made at
@@ -181,7 +185,10 @@ const PlantDetailsScreen = () => {
   if (typeof userPlant.custom_watering_schedule === "number") {
     chips.push({
       icon: "calendar-outline",
-      label: `Your schedule: every ${userPlant.custom_watering_schedule} days`,
+      label:
+        userPlant.custom_watering_schedule === AS_NEEDED
+          ? "Your schedule: as needed"
+          : `Your schedule: every ${userPlant.custom_watering_schedule} days`,
     });
   }
 
@@ -261,6 +268,8 @@ const PlantDetailsScreen = () => {
             lastWateredBy={lastWateredBy}
             wateringFrequency={mergedPlant?.watering_frequency}
             customSchedule={userPlant.custom_watering_schedule ?? null}
+            nextWatering={userPlant.next_watering_date}
+            scientificNames={mergedPlant?.scientific_name}
             onLogWatering={handleLogWatering}
           />
           {waitingToSync && (
