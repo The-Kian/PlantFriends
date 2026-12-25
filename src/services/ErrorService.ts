@@ -55,6 +55,7 @@ const ALERT_TITLES: Record<string, string> = {
   "Invite housemate": "Invite housemate",
   "Share code": "Share code",
   "Log Watering": "Couldn't log the watering",
+  "Snooze Plant": "Couldn't snooze the plant",
   "Undo Watering": "Couldn't undo that",
 };
 

@@ -22,12 +22,12 @@ Line numbers are from `eb8721f` and will drift; search for the names given.
 | A   | Leftover small fixes                                           | none                          | S              | Done (no Copy button: expo-clipboard is not a dependency)                                  |
 | B   | Names that stay right                                          | none                          | M              | Done (Kian: deploy functions, two-phone rename check)                                      |
 | C   | Edit a plant, notes, per-plant settings                        | none                          | M–L            | Done except read-only species fields in the add form and moving delete (steps 2 and 4)     |
-| D   | Watering history and undo                                      | C (shares the details screen) | M              | Not started                                                                                |
+| D   | Watering history and undo                                      | C (shares the details screen) | M              | Undo done; history not started (Kian: deploy rules, then functions, before the app)        |
 | E   | Household plant rules and invite lifecycle                     | none                          | M              | Done; what a leaving member keeps unchanged (Kian: run rules tests on JDK 21, deploy, TTL) |
 | F   | Reliable reminders                                             | none                          | M              | Done (Kian: deploy functions, delete old index)                                            |
 | G   | Start-up, offline and listener robustness                      | none                          | M              | Done; checked on an emulator 21 Nov (see `docs/release-plan.md`)                           |
 | H   | Housekeeping: line endings, modular Firebase, test noise, deps | none                          | M (spread out) | Done except the dependency upgrades and audit overrides                                    |
-| I   | Features: snooze, photos, rooms, search and sort               | C, D                          | L              | Not started                                                                                |
+| I   | Features: snooze, photos, rooms, search and sort               | C, D                          | L              | I.1: Water all and snooze done; skip and "Upcoming this week" not started                  |
 
 A, B, E, F, G and H don't touch the same files much and can run in parallel.
 C before D; I last.
@@ -573,3 +573,14 @@ short design note before coding.
     already in the library, where changes to them are ignored.
   - Delete is still the trash icon on the card. Moving it to Plant details
     would stop mis-taps.
+
+- (December 2026) Sessions D and I.1, faster watering:
+  - Undo is a bar that shows for 8 seconds after watering or snoozing, and it
+    replaced the "Watering Logged!" splash. The history, its rules and undo
+    from the history are still to do.
+  - A snooze lets you pick a day and time, up to 14 days ahead, instead of
+    always tomorrow.
+  - The rules must be deployed before an app build with these changes. Until
+    then, someone who isn't a carer can't water a shared plant.
+  - A watering made offline can still overwrite a housemate's later one when
+    it syncs. That was already so.

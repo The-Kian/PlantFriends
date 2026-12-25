@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { StyleSheet, View } from "react-native";
@@ -11,8 +11,10 @@ import PlantCard from "@/components/plant/plantCard";
 import ThemedButton from "@/components/ui/Buttons/ThemedButton";
 import { ThemedText } from "@/components/ui/Text/ThemedText";
 import ScreenScrollView from "@/components/ui/Views/ScreenScrollView";
+import SnoozeSheet from "@/components/watering/SnoozeSheet";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
+import { plantDisplayName } from "@/helpers/plants/plantDisplayName";
 import { plantsToWaterNow } from "@/helpers/plants/waterable";
 import { getWateringProgress } from "@/helpers/plants/wateringProgress";
 import { usePlantManagement } from "@/hooks/plants/usePlantManagement";
@@ -30,10 +32,14 @@ export default function HomeScreen() {
   const { household } = useHousehold();
   const { user } = useContext(AuthContext);
   const { handleDeletePlant } = usePlantManagement();
-  const { waterAll } = useWateringActions();
+  const { waterAll, snooze } = useWateringActions();
+  // The id, so the sheet works on the plant as it is now.
+  const [snoozingId, setSnoozingId] = useState<string | null>(null);
+  const snoozing = userPlants.find(({ id }) => id === snoozingId);
 
   // Plants due today or tomorrow, overdue ones, and ones never watered (they
   // have no due date yet, so they need a first watering), soonest first.
+  // Snoozed plants stay, labelled, so they aren't forgotten.
   // As-needed plants (frequency 0) are never due.
   // "Soon" (2-3 days away) is not counted: a plant watered a minute ago on
   // a 3-day schedule doesn't need water.
@@ -42,6 +48,7 @@ export default function HomeScreen() {
     .filter(
       ({ progress }) =>
         (progress.daysUntil == null && progress.frequencyInDays > 0) ||
+        progress.snoozedUntil != null ||
         progress.status.urgency === "overdue" ||
         progress.status.urgency === "urgent"
     )
@@ -125,6 +132,7 @@ export default function HomeScreen() {
                 navigation.navigate("PlantDetails", { plantId: plant.id })
               }
               onDelete={() => handleDeletePlant(plant)}
+              onSnooze={() => setSnoozingId(plant.id)}
             />
           ))
         ) : (
@@ -157,6 +165,17 @@ export default function HomeScreen() {
         icon="add"
         variant="secondary"
       />
+
+      {snoozing && (
+        <SnoozeSheet
+          plantName={plantDisplayName(snoozing)}
+          onPick={(until) => {
+            snooze(snoozing, until);
+            setSnoozingId(null);
+          }}
+          onClose={() => setSnoozingId(null)}
+        />
+      )}
     </ScreenScrollView>
   );
 }

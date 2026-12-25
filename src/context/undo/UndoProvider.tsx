@@ -140,7 +140,7 @@ export function UndoProvider({ children }: ProviderProps) {
           if (failed.length === 0 || sessionRef.current !== session) return;
           ErrorService.handleError(
             error ?? "Some plants couldn't be saved",
-            "Log Watering",
+            action.kind === "snoozed" ? "Snooze Plant" : "Log Watering",
             {
               userMessage: `These weren't saved: ${listNames(failed)}. Please try again.`,
             }
@@ -214,6 +214,7 @@ export function UndoProvider({ children }: ProviderProps) {
       {children}
       {entry && (
         <UndoBar
+          icon={entry.kind === "snoozed" ? "time" : "water"}
           label={entry.label}
           waiting={entry.sync === "waiting"}
           onUndo={undo}

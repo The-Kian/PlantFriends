@@ -9,6 +9,7 @@ import {
   UndoContext,
   UndoProvider,
 } from "@/context/undo/UndoProvider";
+import { quickSnooze } from "@/helpers/plants/snooze";
 import mockAuthContextValue from "@/test-utils/MockAuthContextValue";
 import mockUser from "@/test-utils/MockFirebaseUser";
 import { mockFirestore } from "@/test-utils/mockFirestore";
@@ -144,6 +145,46 @@ describe("HomeScreen", () => {
         ).toEqual(["a", "b"]);
         // Still listed, still due tomorrow.
         expect(screen.getByText("Plant c")).toBeOnTheScreen();
+      });
+    });
+
+    describe("When one is snoozed until tomorrow", () => {
+      it("Then the new time is saved and it stays listed, with a label", async () => {
+        const user = userEvent.setup();
+        renderDue([plantWith("a", { next_watering_date: Date.now() })]);
+
+        await user.press(
+          screen.getByRole("button", { name: "Snooze Plant a" })
+        );
+        await user.press(screen.getByRole("button", { name: "Tomorrow" }));
+
+        const [{ kind, writes }] = perform.mock.calls[0];
+        const until = quickSnooze(1);
+        expect(kind).toBe("snoozed");
+        expect(writes[0].written).toEqual({
+          next_watering_date: until,
+          snoozed_until: until,
+          snoozed_by: "user1",
+        });
+        expect(
+          screen.getByText("Snoozed until tomorrow 09:00")
+        ).toBeOnTheScreen();
+        expect(screen.queryByText(/Water all/)).not.toBeOnTheScreen();
+      });
+    });
+
+    describe("When a housemate has snoozed one for longer", () => {
+      it("Then it stays listed and says who", () => {
+        const until = quickSnooze(5);
+        renderDue([
+          plantWith("a", {
+            next_watering_date: until,
+            snoozed_until: until,
+            snoozed_by: "user2",
+          }),
+        ]);
+
+        expect(screen.getByText(/^Snoozed until .* by Sam$/)).toBeOnTheScreen();
       });
     });
 

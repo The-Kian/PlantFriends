@@ -8,14 +8,16 @@ import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
 import { useUndo } from "@/context/undo/UndoProvider";
 import { wateringWrites } from "@/helpers/firebase/logWatering";
+import { snoozeWrite } from "@/helpers/firebase/snoozePlant";
 import { displayNameFor } from "@/helpers/household/setupHousehold";
 import { canWaterPlant } from "@/helpers/plants/permissions";
 import { plantDisplayName } from "@/helpers/plants/plantDisplayName";
+import { formatSnoozeEnd } from "@/helpers/plants/snooze";
 import { frequencyForWatering } from "@/helpers/plants/waterable";
 import { updatePlant } from "@/store/userPlantsSlice";
 
 /**
- * Watering from anywhere in the app. Each action shows on screen
+ * Watering and snoozing from anywhere in the app. Each action shows on screen
  * at once and can be undone from the bar.
  */
 export function useWateringActions() {
@@ -65,10 +67,23 @@ export function useWateringActions() {
     [waterPlants]
   );
   const uid = user?.uid;
+  const snooze = useCallback(
+    (plant: IUserPlant, until: number) => {
+      if (!uid || !isReady) return;
+      const write = snoozeWrite(plant, until, uid);
+      const accepted = perform({
+        kind: "snoozed",
+        label: `Snoozed ${plantDisplayName(plant)} until ${formatSnoozeEnd(until)}`,
+        writes: [write],
+      });
+      if (accepted) dispatch(updatePlant({ ...plant, ...write.written }));
+    },
+    [uid, isReady, dispatch, perform]
+  );
   const canWater = useCallback(
     (plant: IUserPlant) => canWaterPlant(plant, uid),
     [uid]
   );
 
-  return { water, waterAll, canWater };
+  return { water, waterAll, snooze, canWater };
 }
