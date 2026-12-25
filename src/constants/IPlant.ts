@@ -88,7 +88,30 @@ export interface IUserPlant {
   last_watered_by?: string | null;
   /** Display name of whoever logged the last watering (denormalised) */
   last_watered_by_name?: string | null;
+  /**
+   * Set by a snooze to the same time as `next_watering_date`. If the two
+   * differ, something newer has moved the due date and the snooze is over.
+   */
+  snoozed_until?: number | null;
+  /** uid of whoever snoozed it */
+  snoozed_by?: string | null;
 }
+
+/**
+ * The fields a watering, a snooze or an undo may write. Mirrors
+ * `wateringKeys()` in firestore.rules: keep the two in step.
+ */
+export type WateringFields = Required<
+  Pick<
+    IUserPlant,
+    | "last_watered_date"
+    | "next_watering_date"
+    | "last_watered_by"
+    | "last_watered_by_name"
+    | "snoozed_until"
+    | "snoozed_by"
+  >
+>;
 
 /** Per-user notification switches, stored on `Users/{uid}.notificationPrefs`. */
 export interface INotificationPrefs {

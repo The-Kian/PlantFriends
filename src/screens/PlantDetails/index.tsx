@@ -3,14 +3,7 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { type ComponentProps, useContext, useEffect, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 
-import {
-  StyleSheet,
-  ScrollView,
-  Image,
-  Alert,
-  Pressable,
-  View,
-} from "react-native";
+import { StyleSheet, ScrollView, Image, Pressable, View } from "react-native";
 
 import { RootStackParamList } from "@/components/navigation/types";
 import PlantCustomizationModal from "@/components/plant/CustomizationModal";
@@ -21,22 +14,16 @@ import { ThemedText } from "@/components/ui/Text/ThemedText";
 import ScreenHeader from "@/components/ui/Views/ScreenHeader";
 import { ThemedView } from "@/components/ui/Views/ThemedView";
 import { WateringPrediction } from "@/components/watering/WateringPrediction";
-import { WateringSplash } from "@/components/watering/WateringSplash";
 import { IPlant, IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
-import logWatering from "@/helpers/firebase/logWatering";
 import setPlantSharing from "@/helpers/firebase/setPlantSharing";
-import { displayNameFor } from "@/helpers/household/setupHousehold";
-import { registerWithExplanation } from "@/helpers/notifications/registerWithExplanation";
 import { canEditPlant } from "@/helpers/plants/permissions";
 import { plantChanges } from "@/helpers/plants/plantEdits";
-import {
-  AS_NEEDED,
-  getWateringFrequencyInDays,
-} from "@/helpers/plants/wateringCalculations";
+import { AS_NEEDED } from "@/helpers/plants/wateringCalculations";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
 import { usePlantManagement } from "@/hooks/plants/usePlantManagement";
+import { useWateringActions } from "@/hooks/plants/useWateringActions";
 import { useTheme } from "@/hooks/utils/useTheme";
 import ErrorService from "@/services/ErrorService";
 import { RootState } from "@/store/store";
@@ -68,6 +55,7 @@ const PlantDetailsScreen = () => {
   const { mergedPlant, loading } = useMergedPlant(userPlant || null);
 
   const { handleUpdatePlant } = usePlantManagement();
+  const { water, canWater } = useWateringActions();
   // The plant as it was when the edit form opened. The form starts over when
   // its plant changes, so a housemate's watering would otherwise wipe it.
   const [editing, setEditing] = useState<{
@@ -75,10 +63,7 @@ const PlantDetailsScreen = () => {
     species: IPlant | null;
   } | null>(null);
 
-  const [showSplash, setShowSplash] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
-  // True while a watering is saved on this phone but not yet on the server.
-  const [waitingToSync, setWaitingToSync] = useState(false);
   // A plant that was only just added reaches the list through the household's
   // live listener a moment after this screen opens. Don't say "not found"
   // until it has had a few seconds to arrive.
@@ -122,45 +107,6 @@ const PlantDetailsScreen = () => {
   const scientificName = mergedPlant?.scientific_name?.length
     ? mergedPlant.scientific_name.join(", ")
     : null;
-
-  const handleLogWatering = async () => {
-    try {
-      if (!user || !household) {
-        Alert.alert("Error", "You must be logged in to log watering");
-        return;
-      }
-
-      const frequency = getWateringFrequencyInDays(
-        userPlant.custom_watering_schedule ?? null,
-        mergedPlant?.watering_frequency,
-        mergedPlant?.scientific_name
-      );
-
-      // Only the watering fields are written, so a housemate's edit made at
-      // the same time isn't overwritten.
-      const updatedPlant = logWatering(
-        household.id,
-        userPlant,
-        { uid: user.uid, displayName: displayNameFor(user) },
-        frequency,
-        {
-          onWaiting: () => setWaitingToSync(true),
-          onSynced: () => setWaitingToSync(false),
-        }
-      );
-
-      dispatch(updatePlant(updatedPlant));
-      setShowSplash(true);
-
-      // The server plans the next reminder from the new watering date. A
-      // housemate who joined and never added a plant is asked here instead.
-      await registerWithExplanation(user.uid);
-    } catch (error) {
-      ErrorService.handleError(error, "Log Watering", {
-        userMessage: "Failed to log watering. Please try again.",
-      });
-    }
-  };
 
   const handleSharedChange = async (shared: boolean) => {
     if (!user || !household) return;
@@ -324,14 +270,12 @@ const PlantDetailsScreen = () => {
             customSchedule={userPlant.custom_watering_schedule ?? null}
             nextWatering={userPlant.next_watering_date}
             scientificNames={mergedPlant?.scientific_name}
-            onLogWatering={handleLogWatering}
+            onLogWatering={
+              canWater(userPlant)
+                ? () => water(userPlant, mergedPlant)
+                : undefined
+            }
           />
-          {waitingToSync && (
-            <ThemedText type="caption">
-              Saved on this phone. It will sync when you're online.
-            </ThemedText>
-          )}
-
           {hasHousemates && (
             <View style={cardStyle}>
               <SwitchField
@@ -369,10 +313,6 @@ const PlantDetailsScreen = () => {
           isEditing
         />
       )}
-      <WateringSplash
-        visible={showSplash}
-        onComplete={() => setShowSplash(false)}
-      />
     </ThemedView>
   );
 };
