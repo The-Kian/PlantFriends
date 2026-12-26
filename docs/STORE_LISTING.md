@@ -106,4 +106,12 @@ Data types (add Device ID for the push token), all **linked to the user**, **not
 - **Diagnostics → Crash Data:** App Functionality.
 
 Age rating: answer **None** to everything, which gives 4+.
+
+Other App Store Connect answers:
+
+- **Sign-in required:** yes, give the reviewer account above under App Review Information.
+- **Sign in with Apple:** offered next to Google on iOS, as guideline 4.8 requires.
+- **Account deletion:** in the app, Profile → Delete account (guideline 5.1.1(v)); it also revokes the Sign in with Apple token.
+- **Content rights:** the app shows plant data from Trefle; you have the rights to use it.
+- **Screenshots:** the ones in `assets/store/screenshots/` are Android (1080 × 2400) and Apple won't take them. Take new ones on an iPhone or the simulator (see `docs/RELEASE.md`).
 Export compliance: already answered in the app config (no non-exempt encryption).

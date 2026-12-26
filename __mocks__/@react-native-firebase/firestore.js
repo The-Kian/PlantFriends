@@ -180,13 +180,21 @@ const onSnapshot = jest.fn((ref, onNext) => {
 });
 
 const _mockBatchSet = jest.fn();
+const _mockBatchUpdate = jest.fn();
 const _mockBatchCommit = jest.fn().mockResolvedValue(undefined);
 const writeBatch = jest.fn(() => ({
   set: _mockBatchSet,
-  update: jest.fn(),
+  update: _mockBatchUpdate,
   delete: jest.fn(),
   commit: _mockBatchCommit,
 }));
+
+// Runs the callback once. `_mockTransactionGet` answers its reads.
+const _mockTransactionGet = jest.fn();
+const _mockTransactionUpdate = jest.fn();
+const runTransaction = jest.fn(async (_db, callback) =>
+  callback({ get: _mockTransactionGet, update: _mockTransactionUpdate }),
+);
 
 const serverTimestamp = jest.fn(() => 'SERVER_TIMESTAMP');
 const arrayUnion = jest.fn((...elements) => ({ arrayUnion: elements }));
@@ -222,6 +230,10 @@ firestoreMock.arrayRemove = arrayRemove;
 firestoreMock.deleteField = deleteField;
 firestoreMock._mockBatchSet = _mockBatchSet;
 firestoreMock._mockBatchCommit = _mockBatchCommit;
+firestoreMock._mockBatchUpdate = _mockBatchUpdate;
+firestoreMock.runTransaction = runTransaction;
+firestoreMock._mockTransactionGet = _mockTransactionGet;
+firestoreMock._mockTransactionUpdate = _mockTransactionUpdate;
 
 module.exports = firestoreMock;
 module.exports.default = firestoreMock;
