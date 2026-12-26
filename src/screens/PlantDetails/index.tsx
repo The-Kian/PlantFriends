@@ -3,9 +3,10 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { type ComponentProps, useContext, useEffect, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 
-import { StyleSheet, ScrollView, Image, Alert, View } from "react-native";
+import { StyleSheet, ScrollView, Image, Pressable, View } from "react-native";
 
 import { RootStackParamList } from "@/components/navigation/types";
+import PlantCustomizationModal from "@/components/plant/CustomizationModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import SwitchField from "@/components/ui/Input/SwitchField";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
@@ -13,15 +14,16 @@ import { ThemedText } from "@/components/ui/Text/ThemedText";
 import ScreenHeader from "@/components/ui/Views/ScreenHeader";
 import { ThemedView } from "@/components/ui/Views/ThemedView";
 import { WateringPrediction } from "@/components/watering/WateringPrediction";
-import { WateringSplash } from "@/components/watering/WateringSplash";
+import { IPlant, IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
-import logWatering from "@/helpers/firebase/logWatering";
 import setPlantSharing from "@/helpers/firebase/setPlantSharing";
-import { displayNameFor } from "@/helpers/household/setupHousehold";
-import { registerWithExplanation } from "@/helpers/notifications/registerWithExplanation";
-import { getWateringFrequencyInDays } from "@/helpers/plants/wateringCalculations";
+import { canEditPlant } from "@/helpers/plants/permissions";
+import { plantChanges } from "@/helpers/plants/plantEdits";
+import { AS_NEEDED } from "@/helpers/plants/wateringCalculations";
 import useMergedPlant from "@/hooks/plants/useMergedPlant";
+import { usePlantManagement } from "@/hooks/plants/usePlantManagement";
+import { useWateringActions } from "@/hooks/plants/useWateringActions";
 import { useTheme } from "@/hooks/utils/useTheme";
 import ErrorService from "@/services/ErrorService";
 import { RootState } from "@/store/store";
@@ -52,10 +54,16 @@ const PlantDetailsScreen = () => {
 
   const { mergedPlant, loading } = useMergedPlant(userPlant || null);
 
-  const [showSplash, setShowSplash] = useState(false);
+  const { handleUpdatePlant } = usePlantManagement();
+  const { water, canWater } = useWateringActions();
+  // The plant as it was when the edit form opened. The form starts over when
+  // its plant changes, so a housemate's watering would otherwise wipe it.
+  const [editing, setEditing] = useState<{
+    plant: IUserPlant;
+    species: IPlant | null;
+  } | null>(null);
+
   const [imageFailed, setImageFailed] = useState(false);
-  // True while a watering is saved on this phone but not yet on the server.
-  const [waitingToSync, setWaitingToSync] = useState(false);
   // A plant that was only just added reaches the list through the household's
   // live listener a moment after this screen opens. Don't say "not found"
   // until it has had a few seconds to arrive.
@@ -100,44 +108,6 @@ const PlantDetailsScreen = () => {
     ? mergedPlant.scientific_name.join(", ")
     : null;
 
-  const handleLogWatering = async () => {
-    try {
-      if (!user || !household) {
-        Alert.alert("Error", "You must be logged in to log watering");
-        return;
-      }
-
-      const frequency = getWateringFrequencyInDays(
-        userPlant.custom_watering_schedule ?? null,
-        mergedPlant?.watering_frequency
-      );
-
-      // Only the watering fields are written, so a housemate's edit made at
-      // the same time isn't overwritten.
-      const updatedPlant = logWatering(
-        household.id,
-        userPlant,
-        { uid: user.uid, displayName: displayNameFor(user) },
-        frequency,
-        {
-          onWaiting: () => setWaitingToSync(true),
-          onSynced: () => setWaitingToSync(false),
-        }
-      );
-
-      dispatch(updatePlant(updatedPlant));
-      setShowSplash(true);
-
-      // The server plans the next reminder from the new watering date. A
-      // housemate who joined and never added a plant is asked here instead.
-      await registerWithExplanation(user.uid);
-    } catch (error) {
-      ErrorService.handleError(error, "Log Watering", {
-        userMessage: "Failed to log watering. Please try again.",
-      });
-    }
-  };
-
   const handleSharedChange = async (shared: boolean) => {
     if (!user || !household) return;
     try {
@@ -153,11 +123,27 @@ const PlantDetailsScreen = () => {
     }
   };
 
+  const handleSaveEdit = async (edited: IUserPlant): Promise<boolean> => {
+    if (!editing) return false;
+    const changes = plantChanges(
+      editing.plant,
+      edited,
+      userPlant,
+      editing.species
+    );
+    if (Object.keys(changes).length === 0) return true;
+    return handleUpdatePlant(userPlant, changes);
+  };
+
   // "by Sam" when a housemate did the last watering.
   const lastWateredBy =
     userPlant.last_watered_by && userPlant.last_watered_by !== user?.uid
       ? (userPlant.last_watered_by_name ??
         memberName(userPlant.last_watered_by))
+      : null;
+  const snoozedBy =
+    userPlant.snoozed_by !== user?.uid
+      ? memberName(userPlant.snoozed_by)
       : null;
   const ownerName =
     !userPlant.shared && userPlant.addedBy && userPlant.addedBy !== user?.uid
@@ -181,7 +167,10 @@ const PlantDetailsScreen = () => {
   if (typeof userPlant.custom_watering_schedule === "number") {
     chips.push({
       icon: "calendar-outline",
-      label: `Your schedule: every ${userPlant.custom_watering_schedule} days`,
+      label:
+        userPlant.custom_watering_schedule === AS_NEEDED
+          ? "Your schedule: as needed"
+          : `Your schedule: every ${userPlant.custom_watering_schedule} days`,
     });
   }
 
@@ -197,7 +186,29 @@ const PlantDetailsScreen = () => {
 
   return (
     <ThemedView style={styles.screen}>
-      <ScreenHeader floating />
+      <ScreenHeader
+        floating
+        right={
+          canEditPlant(userPlant, user?.uid) && (
+            <Pressable
+              onPress={() =>
+                setEditing({ plant: userPlant, species: mergedPlant })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Edit plant"
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.editButton,
+                shadow,
+                { backgroundColor: colors.surface, borderRadius: radius.pill },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="pencil" size={20} color={colors.text} />
+            </Pressable>
+          )
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -261,14 +272,16 @@ const PlantDetailsScreen = () => {
             lastWateredBy={lastWateredBy}
             wateringFrequency={mergedPlant?.watering_frequency}
             customSchedule={userPlant.custom_watering_schedule ?? null}
-            onLogWatering={handleLogWatering}
+            nextWatering={userPlant.next_watering_date}
+            snoozedUntil={userPlant.snoozed_until}
+            snoozedBy={snoozedBy}
+            scientificNames={mergedPlant?.scientific_name}
+            onLogWatering={
+              canWater(userPlant)
+                ? () => water(userPlant, mergedPlant)
+                : undefined
+            }
           />
-          {waitingToSync && (
-            <ThemedText type="caption">
-              Saved on this phone. It will sync when you're online.
-            </ThemedText>
-          )}
-
           {hasHousemates && (
             <View style={cardStyle}>
               <SwitchField
@@ -295,10 +308,17 @@ const PlantDetailsScreen = () => {
           )}
         </View>
       </ScrollView>
-      <WateringSplash
-        visible={showSplash}
-        onComplete={() => setShowSplash(false)}
-      />
+      {editing && (
+        <PlantCustomizationModal
+          plant={editing.species ?? undefined}
+          userPlant={editing.plant}
+          onClose={() => setEditing(null)}
+          onSave={handleSaveEdit}
+          displayUserPlantData
+          isAddingNewPlant={false}
+          isEditing
+        />
+      )}
     </ThemedView>
   );
 };
@@ -306,6 +326,15 @@ const PlantDetailsScreen = () => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  editButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressed: {
+    opacity: 0.7,
   },
   scrollContent: {
     paddingBottom: Spacing.xxl,

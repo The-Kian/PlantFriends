@@ -5,6 +5,7 @@ import { View, StyleSheet } from "react-native";
 
 import ThemedButton from "@/components/ui/Buttons/ThemedButton";
 import { ThemedText } from "@/components/ui/Text/ThemedText";
+import { snoozeMessage } from "@/helpers/plants/snooze";
 import {
   MILLIS_PER_DAY,
   type WateringUrgency,
@@ -19,7 +20,15 @@ interface WateringPredictionProps {
   lastWateredBy?: string | null;
   wateringFrequency?: number | null;
   customSchedule?: number | null;
-  onLogWatering: () => void;
+  /** The plant's stored due date, which its reminder is planned from. */
+  nextWatering?: number | null;
+  snoozedUntil?: number | null;
+  /** Who snoozed it, shown as "by Sam". */
+  snoozedBy?: string | null;
+  /** Picks a sensible default when the species has no watering frequency. */
+  scientificNames?: string[];
+  /** Left out when this person may not water the plant. */
+  onLogWatering?: () => void;
 }
 
 export function WateringPrediction({
@@ -27,6 +36,10 @@ export function WateringPrediction({
   lastWateredBy,
   wateringFrequency,
   customSchedule,
+  nextWatering,
+  snoozedUntil,
+  snoozedBy,
+  scientificNames,
   onLogWatering,
 }: WateringPredictionProps) {
   const { colors, radius, shadow } = useTheme();
@@ -34,7 +47,9 @@ export function WateringPrediction({
     custom_watering_schedule: customSchedule ?? null,
     watering_frequency: wateringFrequency ?? null,
     last_watered_date: lastWatered ?? null,
-    next_watering_date: null,
+    next_watering_date: nextWatering ?? null,
+    snoozed_until: snoozedUntil ?? null,
+    scientific_name: scientificNames,
   });
 
   const cardStyle = [
@@ -63,6 +78,11 @@ export function WateringPrediction({
     </View>
   );
 
+  const statusText =
+    wateringProgress.snoozedUntil != null
+      ? snoozeMessage(wateringProgress.snoozedUntil, snoozedBy)
+      : wateringProgress.status.message;
+
   if (!wateringProgress.lastWatered) {
     return (
       <View style={cardStyle}>
@@ -72,12 +92,21 @@ export function WateringPrediction({
         >
           This plant hasn't been watered yet
         </ThemedText>
-        <ThemedButton
-          title="Log First Watering"
-          onPress={onLogWatering}
-          icon="water-outline"
-          variant="accept"
-        />
+        {wateringProgress.snoozedUntil != null && (
+          <ThemedText
+            style={[styles.notWateredText, { color: colors.textMuted }]}
+          >
+            {statusText}
+          </ThemedText>
+        )}
+        {onLogWatering && (
+          <ThemedButton
+            title="Log First Watering"
+            onPress={onLogWatering}
+            icon="water-outline"
+            variant="accept"
+          />
+        )}
       </View>
     );
   }
@@ -105,19 +134,19 @@ export function WateringPrediction({
       "Next watering",
       nextWateringDate ? formatDate(nextWateringDate) : "Not scheduled",
     ],
-  ];
-  if (frequencyInDays > 0) {
-    rows.push([
+    [
       "Frequency",
-      `Every ${frequencyInDays} day${frequencyInDays === 1 ? "" : "s"}`,
-    ]);
-  }
+      frequencyInDays > 0
+        ? `Every ${frequencyInDays} day${frequencyInDays === 1 ? "" : "s"}`
+        : "As needed",
+    ],
+  ];
 
   return (
     <View style={cardStyle}>
       {header}
 
-      {status.message ? (
+      {statusText ? (
         <View
           style={[
             styles.statusPill,
@@ -130,7 +159,7 @@ export function WateringPrediction({
           ]}
         >
           <ThemedText style={[styles.statusText, { color: urgencyColor }]}>
-            {status.message}
+            {statusText}
           </ThemedText>
         </View>
       ) : null}
@@ -158,13 +187,15 @@ export function WateringPrediction({
         </View>
       ))}
 
-      <ThemedButton
-        title="Log Watering"
-        onPress={onLogWatering}
-        icon="water-outline"
-        variant={needsWater ? "accept" : "secondary"}
-        additionalStyle={styles.button}
-      />
+      {onLogWatering && (
+        <ThemedButton
+          title="Log Watering"
+          onPress={onLogWatering}
+          icon="water-outline"
+          variant={needsWater ? "accept" : "secondary"}
+          additionalStyle={styles.button}
+        />
+      )}
     </View>
   );
 }
