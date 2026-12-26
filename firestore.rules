@@ -82,6 +82,8 @@ service cloud.firestore {
         && optNumber(data, 'last_watered_date')
         && optNumber(data, 'next_watering_date')
         && optNumber(data, 'custom_watering_schedule')
+        && optNumber(data, 'snoozed_until')
+        && optString(data, 'snoozed_by', 128)
         && optBool(data, 'reminders_enabled')
         && optBool(data, 'is_favorite')
         && optBool(data, 'shared')
@@ -94,9 +96,11 @@ service cloud.firestore {
       return ['notify_at', 'notify_stage', 'notify_for', 'notify_lease', 'notify_sending'];
     }
 
-    // The fields logWatering writes (src/helpers/firebase/logWatering.ts).
+    // The fields a watering, a snooze or an undo writes (WateringFields in
+    // src/constants/IPlant.ts).
     function wateringKeys() {
-      return ['last_watered_date', 'next_watering_date', 'last_watered_by', 'last_watered_by_name'];
+      return ['last_watered_date', 'next_watering_date', 'last_watered_by', 'last_watered_by_name',
+              'snoozed_until', 'snoozed_by'];
     }
 
     // The person who added a plant, or someone who looks after it.
@@ -134,7 +138,7 @@ service cloud.firestore {
         // The notify_* keys are set by Cloud Functions; addedBy never changes.
         // Who may do what to an existing plant:
         //  - its adder or a carer (isCarer): any edit, and delete;
-        //  - any other member: only log a watering (wateringKeys), and only
+        //  - any other member: only water or snooze it (wateringKeys), and only
         //    on a shared plant. They can also delete a shared plant.
         // A personal plant (shared == false) is its adder's and carers' alone.
         allow update: if isMember(hid)

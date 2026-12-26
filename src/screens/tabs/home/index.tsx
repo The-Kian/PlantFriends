@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
+import { useContext, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { StyleSheet, View } from "react-native";
@@ -10,9 +11,14 @@ import PlantCard from "@/components/plant/plantCard";
 import ThemedButton from "@/components/ui/Buttons/ThemedButton";
 import { ThemedText } from "@/components/ui/Text/ThemedText";
 import ScreenScrollView from "@/components/ui/Views/ScreenScrollView";
+import SnoozeSheet from "@/components/watering/SnoozeSheet";
+import { AuthContext } from "@/context/auth/AuthProvider";
 import { useHousehold } from "@/context/household/HouseholdProvider";
+import { plantDisplayName } from "@/helpers/plants/plantDisplayName";
+import { plantsToWaterNow } from "@/helpers/plants/waterable";
 import { getWateringProgress } from "@/helpers/plants/wateringProgress";
 import { usePlantManagement } from "@/hooks/plants/usePlantManagement";
+import { useWateringActions } from "@/hooks/plants/useWateringActions";
 import { useTheme } from "@/hooks/utils/useTheme";
 import { RootState } from "@/store/store";
 import { Spacing } from "@/theme/Spacing";
@@ -24,17 +30,25 @@ export default function HomeScreen() {
   const userPlants = useSelector((state: RootState) => state.userPlants);
   // Plants stay up to date through the household's live listener.
   const { household } = useHousehold();
+  const { user } = useContext(AuthContext);
   const { handleDeletePlant } = usePlantManagement();
+  const { waterAll, snooze } = useWateringActions();
+  // The id, so the sheet works on the plant as it is now.
+  const [snoozingId, setSnoozingId] = useState<string | null>(null);
+  const snoozing = userPlants.find(({ id }) => id === snoozingId);
 
   // Plants due today or tomorrow, overdue ones, and ones never watered (they
-  // have no schedule yet, so they need a first watering), soonest first.
+  // have no due date yet, so they need a first watering), soonest first.
+  // Snoozed plants stay, labelled, so they aren't forgotten.
+  // As-needed plants (frequency 0) are never due.
   // "Soon" (2-3 days away) is not counted: a plant watered a minute ago on
   // a 3-day schedule doesn't need water.
   const needsWatering = userPlants
     .map((plant) => ({ plant, progress: getWateringProgress(plant) }))
     .filter(
       ({ progress }) =>
-        progress.daysUntil == null ||
+        (progress.daysUntil == null && progress.frequencyInDays > 0) ||
+        progress.snoozedUntil != null ||
         progress.status.urgency === "overdue" ||
         progress.status.urgency === "urgent"
     )
@@ -44,6 +58,7 @@ export default function HomeScreen() {
         (b.progress.daysUntil ?? -Infinity)
     );
   const hasPlants = userPlants.length > 0;
+  const toWaterNow = plantsToWaterNow(userPlants, user?.uid);
 
   return (
     <ScreenScrollView
@@ -97,6 +112,17 @@ export default function HomeScreen() {
               : "No plants yet"}
         </ThemedText>
 
+        {toWaterNow.length > 0 && (
+          <ThemedButton
+            title={`Water all (${toWaterNow.length})`}
+            accessibilityLabel={`Water all ${toWaterNow.length} plants due by today`}
+            icon="water-outline"
+            variant="accept"
+            onPress={() => waterAll(toWaterNow)}
+            additionalStyle={styles.waterAll}
+          />
+        )}
+
         {needsWatering.length > 0 ? (
           needsWatering.map(({ plant }) => (
             <PlantCard
@@ -106,6 +132,7 @@ export default function HomeScreen() {
                 navigation.navigate("PlantDetails", { plantId: plant.id })
               }
               onDelete={() => handleDeletePlant(plant)}
+              onSnooze={() => setSnoozingId(plant.id)}
             />
           ))
         ) : (
@@ -138,6 +165,17 @@ export default function HomeScreen() {
         icon="add"
         variant="secondary"
       />
+
+      {snoozing && (
+        <SnoozeSheet
+          plantName={plantDisplayName(snoozing)}
+          onPick={(until) => {
+            snooze(snoozing, until);
+            setSnoozingId(null);
+          }}
+          onClose={() => setSnoozingId(null)}
+        />
+      )}
     </ScreenScrollView>
   );
 }
@@ -163,6 +201,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   sectionTitle: {
+    marginBottom: Spacing.small + 4,
+  },
+  waterAll: {
+    marginTop: 0,
     marginBottom: Spacing.small + 4,
   },
   emptyContainer: {
