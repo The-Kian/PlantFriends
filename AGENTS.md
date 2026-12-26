@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for coding agents, and anyone new, working with the code in this repository.
 
 ## Commands
 
@@ -45,5 +45,5 @@ React Native (Expo, dev-client) + TypeScript + Redux Toolkit + React Navigation,
 - Rules deploys go through `functions/scripts/deployFirestoreRules.js` (Admin SDK, run by the "Deploy Firestore rules" workflow), not `firebase deploy`. Functions deploys via the deploy-functions workflow; secrets (`TREFLE_API_KEY`) via `firebase functions:secrets:set`.
 - `ARCHITECTURE.md` is partly stale (lists RN 0.81 / Expo 54 / Firebase 21; actual versions are in `package.json`). Trust `package.json` and the code.
 - Prettier: double quotes, semicolons, 80 cols, es5 trailing commas.
-- Never add Co-Authored-By / "Generated with Claude" attribution to commits or PR descriptions in this repo.
+- Never name an AI tool in commits, branch names or code: no Co-Authored-By lines or session links. Commits are authored by The-Kian.
 - Firebase config files (`google-services.json`, `GoogleService-Info.plist`), `.env*`, and `secrets/` are environment-specific; don't print or commit new secrets.
