@@ -93,4 +93,44 @@ describe("PlantCustomizationModal", () => {
     });
     expect(mockOnClose).toHaveBeenCalled();
   });
+
+  it("stays open when the save fails", async () => {
+    mockOnSave.mockResolvedValueOnce(false);
+    renderComponent();
+    fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(mockOnSave).toHaveBeenCalled());
+    await mockOnSave.mock.results[0].value;
+    await Promise.resolve();
+    expect(mockOnClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps what's typed for a plant added by hand, and plans its first reminder", async () => {
+    render(
+      <AuthContext.Provider value={mockAuthContextValue}>
+        <PlantCustomizationModal
+          onClose={mockOnClose}
+          onSave={mockOnSave}
+          displayUserPlantData
+          isAddingNewPlant
+        />
+      </AuthContext.Provider>
+    );
+    fireEvent.changeText(screen.getByLabelText("Name input field"), "Fern");
+    fireEvent(
+      screen.getByLabelText("When did you last water it? input field"),
+      "onValueChange",
+      "Yesterday"
+    );
+    expect(screen.getByLabelText("Name input field")).toHaveDisplayValue(
+      "Fern"
+    );
+
+    fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(mockOnSave).toHaveBeenCalled());
+    const [userPlant, plant] = mockOnSave.mock.calls[0];
+    expect(plant.name).toBe("Fern");
+    const days =
+      (userPlant.next_watering_date - userPlant.last_watered_date) / 86_400_000;
+    expect(Math.round(days)).toBe(7);
+  });
 });

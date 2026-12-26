@@ -8,6 +8,8 @@ import SwitchField from "@/components/ui/Input/SwitchField";
 import TextInputField from "@/components/ui/Input/TextInputField";
 import { IUserPlant } from "@/constants/IPlant";
 import { useHousehold } from "@/context/household/HouseholdProvider";
+import { LAST_WATERED_OPTIONS } from "@/helpers/plants/firstWatering";
+import { AS_NEEDED } from "@/helpers/plants/wateringCalculations";
 
 interface UserDataSectionProps {
   userData: IUserPlant;
@@ -15,23 +17,34 @@ interface UserDataSectionProps {
     field: K,
     value: IUserPlant[K]
   ) => void;
+  /** Editing a plant that's already added. Sharing has its own switch there. */
+  isEditing?: boolean;
+  /** What the schedule will be if none is picked, in days. */
+  suggestedDays?: number;
+  /** Days since the last watering, or null when it isn't known. */
+  lastWateredDaysAgo?: number | null;
+  /** Shows "When did you last water it?" when given. */
+  onLastWateredChange?: (daysAgo: number | null) => void;
 }
 
 const UserDataSection = ({
   userData,
   onUserDataChange,
+  isEditing = false,
+  suggestedDays,
+  lastWateredDaysAgo = null,
+  onLastWateredChange,
 }: UserDataSectionProps) => {
   const { household } = useHousehold();
   const hasHousemates = (household?.memberIds.length ?? 0) > 1;
 
-  // Map human-readable schedule labels to numeric days (or null for as-needed)
-  const scheduleOptions: { label: string; days: number | null }[] = [
+  const scheduleOptions: { label: string; days: number }[] = [
     { label: "Daily", days: 1 },
     { label: "Every 3 days", days: 3 },
     { label: "Weekly", days: 7 },
     { label: "Bi-weekly", days: 14 },
     { label: "Monthly", days: 30 },
-    { label: "As needed (check soil)", days: null },
+    { label: "As needed (check soil)", days: AS_NEEDED },
   ];
 
   const scheduleLabels = scheduleOptions.map((o) => o.label);
@@ -46,7 +59,8 @@ const UserDataSection = ({
   return (
     <View>
       <TextInputField
-        label="Custom Name"
+        label="Nickname"
+        maxLength={100}
         value={userData?.custom_name || ""}
         onChangeText={(text) => onUserDataChange("custom_name", text)}
       />
@@ -79,13 +93,48 @@ const UserDataSection = ({
           const found = scheduleOptions.find((o) => o.label === label);
           onUserDataChange(
             "custom_watering_schedule",
-            found ? (found.days as number | null) : null
+            found ? found.days : null
           );
         }}
         options={scheduleLabels}
-        placeholder="Select a watering schedule"
+        placeholder={
+          suggestedDays
+            ? `Suggested: every ${suggestedDays} days`
+            : "Select a watering schedule"
+        }
       />
-      {hasHousemates && (
+      {onLastWateredChange && (
+        <PickerField
+          label="When did you last water it?"
+          value={
+            LAST_WATERED_OPTIONS.find((o) => o.daysAgo === lastWateredDaysAgo)
+              ?.label ?? ""
+          }
+          onValueChange={(label) =>
+            onLastWateredChange(
+              LAST_WATERED_OPTIONS.find((o) => o.label === label)?.daysAgo ??
+                null
+            )
+          }
+          options={LAST_WATERED_OPTIONS.map((o) => o.label)}
+          placeholder="Not sure"
+        />
+      )}
+      <TextInputField
+        label="Notes"
+        multiline
+        maxLength={2000}
+        placeholder="Repotted in May, likes the east window..."
+        value={userData?.custom_notes || ""}
+        onChangeText={(text) => onUserDataChange("custom_notes", text)}
+      />
+      <SwitchField
+        label="Reminders for this plant"
+        description="Tells whoever looks after it when it needs water."
+        value={userData?.reminders_enabled !== false}
+        onValueChange={(on) => onUserDataChange("reminders_enabled", on)}
+      />
+      {hasHousemates && !isEditing && (
         <SwitchField
           label="Shared with the household"
           description="Everyone in the household gets its reminders."

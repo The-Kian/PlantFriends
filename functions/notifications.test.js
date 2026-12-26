@@ -14,26 +14,22 @@ jest.mock(
   { virtual: true } // CI doesn't install functions/ dependencies
 );
 
+const { createFakeFirestore } = require("./fakeFirestore");
 const { notifyWatering } = require("./notifications");
 
 const NOW = Date.parse("2026-10-05T10:00:00Z");
 
-// The two documents notifyWatering reads: the household and the species.
-function fakeDb(docs) {
-  return {
-    doc: (path) => ({
-      get: async () => ({
-        exists: path in docs,
-        get: (field) => (docs[path] || {})[field],
-      }),
-    }),
-  };
+// The household, the species and the household's plants, as notifyWatering
+// finds them once the watering has been written.
+function dbWith(plants) {
+  const { db, store } = createFakeFirestore();
+  store.set("Households/h1", { timeZone: "Europe/London" });
+  store.set("Plants/monstera", { name: "Monstera" });
+  Object.entries(plants).forEach(([id, plant]) =>
+    store.set(`Households/h1/Plants/${id}`, plant)
+  );
+  return db;
 }
-
-const db = fakeDb({
-  "Households/h1": { timeZone: "Europe/London" },
-  "Plants/monstera": { name: "Monstera" },
-});
 
 const before = {
   plantId: "monstera",
@@ -47,6 +43,8 @@ const watered = {
   last_watered_by: "kian",
   last_watered_by_name: "Kian",
 };
+
+const db = dbWith({ p1: watered });
 
 describe("notifyWatering", () => {
   it("tells the plant's owner, using the species name and their notification setting", async () => {
@@ -103,5 +101,70 @@ describe("notifyWatering", () => {
     await notifyWatering({ ...args, before: watered, after: null });
 
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when an undo puts an earlier watering back", async () => {
+    const send = jest.fn();
+    const alexs = { ...watered, last_watered_date: NOW - 1000, last_watered_by: "alex" };
+
+    await notifyWatering({
+      db: dbWith({ p1: alexs }),
+      before: watered,
+      after: alexs,
+      householdId: "h1",
+      plantId: "p1",
+      now: NOW,
+      send,
+    });
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  describe("when several plants are watered together", () => {
+    // onPlantWritten runs once for each plant, in no particular order.
+    const runForEach = async (plants, ids) => {
+      const send = jest.fn(async () => 1);
+      const groupDb = dbWith(plants);
+      for (const plantId of ids) {
+        await notifyWatering({
+          db: groupDb,
+          before,
+          after: plants[plantId],
+          householdId: "h1",
+          plantId,
+          now: NOW,
+          send,
+        });
+      }
+      return send;
+    };
+
+    it("sends each housemate one message with their own count", async () => {
+      const plants = {
+        p1: watered,
+        p2: { ...watered, carerIds: ["sam", "alex", "kian"], shared: true },
+        p3: { ...watered, carerIds: ["sam", "alex", "kian"], shared: true },
+      };
+
+      const send = await runForEach(plants, ["p3", "p1", "p2"]);
+
+      expect(send.mock.calls.map(([, uids, message]) => [uids, message.title])).toEqual([
+        [["sam"], "Kian watered 3 plants 💧"],
+        [["alex"], "Kian watered 2 plants 💧"],
+      ]);
+    });
+
+    it("keeps waterings by someone else, or at another time, apart", async () => {
+      const plants = {
+        p1: { ...watered, last_watered_by: "alex", last_watered_by_name: "Alex" },
+        p2: watered,
+        p3: { ...watered, last_watered_date: NOW - 1 },
+      };
+
+      const send = await runForEach(plants, ["p2"]);
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][2].title).toBe("Kian watered your Monstera 💧");
+    });
   });
 });
