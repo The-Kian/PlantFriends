@@ -49,7 +49,7 @@ B = Sam):
       enforcement in the console (App Check → APIs → Cloud Firestore).
 - [x] Decide what a leaving member keeps: plants stay, on leave and on delete.
 
-**Claude, next PRs**
+**Next PRs**
 
 - [ ] Rewrite the old catalogue descriptions ("A Araceae species") with a
       one-off Admin SDK script over `Plants`; the server now writes
@@ -112,7 +112,7 @@ leaving:
   the `notify_at` index is live hasn't been checked.
 - No build with the QA fixes has been on a phone.
 
-## Step 1: One QA branch (Claude, then Kian reviews)
+## Step 1: One QA branch (then Kian reviews)
 
 - [x] Choose the base. Recommended: `qa-followups` (larger, newer, has the
       CI and Jest fixes). Diff `ccr-9604bb5d-44qfha` against it and bring
@@ -153,7 +153,7 @@ leaving:
 - `pnpm validate` and the functions tests pass. Rules tests not run
   locally (JDK 17 here; CI runs them).
 
-## Step 2: Phone check before merge (Kian, Claude can drive an emulator)
+## Step 2: Phone check before merge (Kian, or an agent on an emulator)
 
 Build the PR branch with **Build Android test app** (or `pnpm android`) and
 check the QA follow-up items:

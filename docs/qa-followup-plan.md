@@ -5,8 +5,8 @@ emulators, a code review and a server review, on `main` at `eb8721f`). The
 simple fixes went in with the PR that added this file; everything below is
 what is left.
 
-Each session is written so a fresh Claude Code session can pick it up on its
-own. Follow `CLAUDE.md` and the session rules in
+Each session is written so a fresh session can pick it up on its own.
+Follow `AGENTS.md` and the session rules in
 `docs/production-readiness-plan.md`: do one session per PR, run
 `pnpm validate`, log anything unrelated under "Found along the way" at the
 bottom of this file, tick the tasks and update the Status table in the same
