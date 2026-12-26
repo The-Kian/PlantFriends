@@ -82,7 +82,7 @@ export const PlantSearchScreen = ({ navigation }: PlantSearchScreenProps) => {
       !!plantData.name?.trim() || (plantData.scientific_name?.length ?? 0) > 0;
     if (!hasName) {
       Alert.alert("Name needed", "Give the plant a name before saving it.");
-      return;
+      return false;
     }
     if (isAddingNewPlant) {
       userData.plantId = plantData.id;
@@ -98,7 +98,7 @@ export const PlantSearchScreen = ({ navigation }: PlantSearchScreenProps) => {
     // On failure the error has been shown; keep the form open so nothing
     // typed is lost and the user can try again.
     if (!saved) {
-      return;
+      return false;
     }
 
     closeModal();
@@ -112,6 +112,7 @@ export const PlantSearchScreen = ({ navigation }: PlantSearchScreenProps) => {
     if (user) {
       await registerWithExplanation(user.uid);
     }
+    return true;
   };
 
   return (
