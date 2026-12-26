@@ -47,6 +47,7 @@ const TextInputField = ({
             styles.textInput,
             focused && styles.textInputFocused,
             isPassword && local.passwordInput,
+            props.multiline && local.multilineInput,
           ]}
           placeholder={placeholder ?? `Enter ${label}`}
           placeholderTextColor={styles.placeholder.color}
@@ -82,6 +83,10 @@ const TextInputField = ({
 const local = StyleSheet.create({
   passwordInput: {
     paddingRight: 52,
+  },
+  multilineInput: {
+    minHeight: 96,
+    textAlignVertical: "top",
   },
   toggle: {
     position: "absolute",

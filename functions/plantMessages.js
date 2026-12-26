@@ -31,14 +31,17 @@ function formatDue(epochMs, now, timeZone) {
   }
 }
 
-/** True when this write is a watering (not an edit, create or delete). */
+/**
+ * True when this write is a watering (not an edit, create or delete). An undo
+ * puts an earlier date back, so the date has to move forward.
+ */
 function isWatering(before, after) {
   return Boolean(
     before &&
       after &&
       after.last_watered_by &&
       after.last_watered_date &&
-      after.last_watered_date !== before.last_watered_date,
+      after.last_watered_date > (before.last_watered_date || 0),
   );
 }
 
@@ -83,6 +86,54 @@ function wateredMessages({ plant, plantId, householdId, name, now, timeZone }) {
   return messages;
 }
 
+/**
+ * The pushes for plants that one person watered together. Each housemate gets
+ * one message: the usual one if they look after a single plant in the group,
+ * otherwise a count. The count has no plantId, so tapping it just opens the app.
+ *
+ * @param items `{ id, plant, name }` for each plant watered.
+ */
+function groupedWateredMessages({ items, householdId, now, timeZone }) {
+  if (items.length === 0) return [];
+  const { last_watered_by: watererId, last_watered_by_name: watererName } = items[0].plant;
+
+  // Housemates who look after the same plants share a message.
+  const groups = new Map();
+  const uids = new Set(items.flatMap(({ plant }) => plant.carerIds || []));
+  uids.delete(watererId);
+  for (const uid of uids) {
+    const theirs = items.filter(({ plant }) => (plant.carerIds || []).includes(uid));
+    const key = theirs.map(({ id }) => id).join("/");
+    const group = groups.get(key) || { uids: [], items: theirs };
+    group.uids.push(uid);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()].flatMap((group) => {
+    if (group.items.length > 1) {
+      return [
+        {
+          uids: group.uids,
+          message: {
+            title: `${watererName || "A housemate"} watered ${group.items.length} plants 💧`,
+            body: "No need to water them.",
+            data: { householdId, type: "watered" },
+          },
+        },
+      ];
+    }
+    const [{ id, plant, name }] = group.items;
+    return wateredMessages({
+      plant: { ...plant, carerIds: group.uids },
+      plantId: id,
+      householdId,
+      name,
+      now,
+      timeZone,
+    });
+  });
+}
+
 /** A name the person gave the plant ("Monty") takes no article. */
 function isNickname(plant) {
   return Boolean(plant.custom_name && plant.custom_name.trim());
@@ -124,5 +175,6 @@ module.exports = {
   formatDue,
   isWatering,
   wateredMessages,
+  groupedWateredMessages,
   reminderMessage,
 };

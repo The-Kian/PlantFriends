@@ -24,9 +24,12 @@ interface PlantCustomizationModalProps {
   plant?: IPlant;
   userPlant?: IUserPlant;
   onClose: () => void;
-  onSave: (userPlant: IUserPlant, plantData: IPlant) => void;
+  /** Resolve to false to keep the form open, such as after a failed save. */
+  onSave: (userPlant: IUserPlant, plantData: IPlant) => Promise<boolean> | void;
   displayUserPlantData: boolean;
   isAddingNewPlant: boolean;
+  /** Editing a plant that's already in the household. */
+  isEditing?: boolean;
 }
 
 const PlantCustomizationModal = ({
@@ -36,20 +39,23 @@ const PlantCustomizationModal = ({
   onSave,
   displayUserPlantData,
   isAddingNewPlant, // New prop to indicate if adding a new plant
+  isEditing = false,
 }: PlantCustomizationModalProps) => {
   const styles = useCustomizationStyles();
-  // Use initial values from props or create new ones if adding a new plant
-  const initialPlantData = isAddingNewPlant
-    ? { id: uuid.v4().toString() }
-    : plant;
-  const initialUserPlantData = isAddingNewPlant
-    ? {
-        userId: "",
-        plantId: "",
-        id: uuid.v4().toString(),
-        custom_attributes: {},
-      } // Create a new temporary ID for new user plants
-    : userPlant;
+  // Blank values for a plant added by hand. Made once: PlantForm starts over
+  // when its initial values change, so new objects on every render would wipe
+  // what's been typed (when the keyboard opens, say).
+  const [blank] = useState(() => ({
+    plant: { id: uuid.v4().toString() },
+    userPlant: {
+      userId: "",
+      plantId: "",
+      id: uuid.v4().toString(),
+      custom_attributes: {},
+    },
+  }));
+  const initialPlantData = isAddingNewPlant ? blank.plant : plant;
+  const initialUserPlantData = isAddingNewPlant ? blank.userPlant : userPlant;
 
   // Back and a tap on the backdrop are easy to do by accident, so once
   // something has been typed they ask before throwing it away.
@@ -59,7 +65,8 @@ const PlantCustomizationModal = ({
       onClose();
       return;
     }
-    Alert.alert("Discard this plant?", "What you've entered won't be saved.", [
+    const title = isEditing ? "Discard your changes?" : "Discard this plant?";
+    Alert.alert(title, "What you've entered won't be saved.", [
       { text: "Keep editing", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: onClose },
     ]);
@@ -83,8 +90,8 @@ const PlantCustomizationModal = ({
   }, []);
 
   const handleSave = async (userData: IUserPlant, plantData: IPlant) => {
-    await onSave(userData, plantData);
-    onClose();
+    const saved = await onSave(userData, plantData);
+    if (saved !== false) onClose();
   };
 
   return (
@@ -122,6 +129,7 @@ const PlantCustomizationModal = ({
               onSave={handleSave}
               displayUserPlantData={displayUserPlantData}
               isAddingNewPlant={isAddingNewPlant} // Pass the new prop
+              isEditing={isEditing}
               onEdit={() => setEdited(true)}
             />
             <ThemedButton title="Close" onPress={onClose} variant="ghost" />
