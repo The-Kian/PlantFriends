@@ -554,10 +554,11 @@ failing test blocks the merge.
   now runs them.
 - Audit: `functions/`, `firestore-tests/` and the app all fail on high. The
   app's transitive fixes are `pnpm.overrides` in `package.json`, each held to
-  its current major (`^`). Four advisories need a major jump under Expo and
+  its current major (`^`). Five advisories need a major jump under Expo and
   are in `pnpm.auditConfig.ignoreGhsas`: `image-size` x2 and `zod` (Expo
   CLI/Metro, build time only) and `decode-uri-component` (React Navigation
-  deep-link parsing; worst case a slow parse on the user's own phone). Drop
+  deep-link parsing; worst case a slow parse on the user's own phone), and
+  `parse5` (jsdom, only used by Jest; needs 8.x). Drop
   each ignore when Expo/React Navigation move to the fixed major. When Expo
   is upgraded, check whether the overrides are still needed.
 - Secret scanning: **Secret scan** (gitleaks) runs on pull requests. The
