@@ -54,6 +54,34 @@ describe("WateringPrediction", () => {
     expect(screen.getByText("Log Watering")).toBeTruthy();
   });
 
+  it("shows the stored due date, which the reminder uses", () => {
+    const day = 24 * 60 * 60 * 1000;
+    render(
+      <WateringPrediction
+        lastWatered={fixedNow.getTime() - day}
+        wateringFrequency={7}
+        nextWatering={fixedNow.getTime() + 3 * day}
+        onLogWatering={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText("Water in 3 days")).toBeTruthy();
+  });
+
+  it("shows an as-needed plant without a due date", () => {
+    render(
+      <WateringPrediction
+        lastWatered={fixedNow.getTime()}
+        customSchedule={0}
+        onLogWatering={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText("Water when the soil is dry")).toBeTruthy();
+    expect(screen.getByText("As needed")).toBeTruthy();
+    expect(screen.getByText("Not scheduled")).toBeTruthy();
+  });
+
   it("shows overdue status for past due dates", () => {
     const onLog = jest.fn();
 
@@ -86,5 +114,40 @@ describe("formatLastWatered", () => {
   it("leaves the name off otherwise", () => {
     expect(formatLastWatered(now - day, now)).toBe("Watered yesterday");
     expect(formatLastWatered(null, now, "Sam")).toBe("Not watered yet");
+  });
+});
+
+describe("Given a snoozed plant", () => {
+  const now = new Date(2026, 9, 5, 9).getTime();
+  const until = new Date(2026, 9, 6, 18).getTime();
+
+  beforeAll(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(now);
+  });
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
+  it("Then it says until when, and who snoozed it", () => {
+    render(
+      <WateringPrediction
+        lastWatered={now - 7 * 24 * 60 * 60 * 1000}
+        customSchedule={7}
+        nextWatering={until}
+        snoozedUntil={until}
+        snoozedBy="Sam"
+      />
+    );
+
+    expect(
+      screen.getByText("Snoozed until tomorrow 18:00 by Sam")
+    ).toBeOnTheScreen();
+  });
+
+  it("Then watering isn't offered to someone who may not", () => {
+    render(<WateringPrediction lastWatered={null} />);
+
+    expect(screen.queryByText("Log First Watering")).not.toBeOnTheScreen();
   });
 });
