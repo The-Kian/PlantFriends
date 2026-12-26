@@ -26,35 +26,35 @@ const plant = (id: string, fields: Partial<IUserPlant>): IUserPlant => ({
 describe("Given a household's plants", () => {
   describe("When working out what Water all covers", () => {
     it.each([
-      ["overdue", { next_watering_date: NOW - 2 * DAY }, true],
-      ["due later today", { next_watering_date: NOW + 60_000 }, true],
+      ["overdue", true, { next_watering_date: NOW - 2 * DAY }],
+      ["due later today", true, { next_watering_date: NOW + 60_000 }],
       [
         "never watered, with no due date",
-        { last_watered_date: null, next_watering_date: null },
         true,
+        { last_watered_date: null, next_watering_date: null },
       ],
       [
         "snoozed until later today",
-        { next_watering_date: NOW + 60_000, snoozed_until: NOW + 60_000 },
         false,
+        { next_watering_date: NOW + 60_000, snoozed_until: NOW + 60_000 },
       ],
-      ["due tomorrow", { next_watering_date: NOW + DAY }, false],
+      ["due tomorrow", false, { next_watering_date: NOW + DAY }],
       [
         "as needed",
-        { custom_watering_schedule: 0, next_watering_date: null },
         false,
+        { custom_watering_schedule: 0, next_watering_date: null },
       ],
       [
         "a housemate's own",
-        { next_watering_date: NOW - DAY, addedBy: "user2" },
         false,
+        { next_watering_date: NOW - DAY, addedBy: "user2" },
       ],
       [
         "a housemate's, but shared",
-        { next_watering_date: NOW - DAY, addedBy: "user2", shared: true },
         true,
+        { next_watering_date: NOW - DAY, addedBy: "user2", shared: true },
       ],
-    ])("Then a plant that is %s is covered: %3$s", (_, fields, covered) => {
+    ])("Then a plant that is %s is covered: %s", (_, covered, fields) => {
       const result = plantsToWaterNow([plant("a", fields)], "user1");
 
       expect(result).toHaveLength(covered ? 1 : 0);
