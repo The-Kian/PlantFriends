@@ -7,6 +7,7 @@ import {
 // Firestore paths for household data, kept in one place.
 //   Households/{householdId}
 //   Households/{householdId}/Plants/{userPlantId}
+//   Households/{householdId}/Plants/{userPlantId}/Waterings/{at}
 
 type Db = ReturnType<typeof getFirestore>;
 
@@ -18,6 +19,19 @@ export const plantsCol = (db: Db, householdId: string) =>
 
 export const plantDoc = (db: Db, householdId: string, userPlantId: string) =>
   doc(plantsCol(db, householdId), userPlantId);
+
+export const wateringsCol = (
+  db: Db,
+  householdId: string,
+  userPlantId: string
+) => collection(plantDoc(db, householdId, userPlantId), "Waterings");
+
+export const wateringDoc = (
+  db: Db,
+  householdId: string,
+  userPlantId: string,
+  wateringId: string
+) => doc(wateringsCol(db, householdId, userPlantId), wateringId);
 
 export const userDoc = (db: Db, uid: string) =>
   doc(collection(db, "Users"), uid);

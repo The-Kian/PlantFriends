@@ -1,12 +1,12 @@
 import {
+  FirebaseFirestoreTypes,
   getFirestore,
   runTransaction,
-  updateDoc,
   writeBatch,
 } from "@react-native-firebase/firestore";
 
-import { IUserPlant, WateringFields } from "@/constants/IPlant";
-import { plantDoc } from "@/helpers/firebase/householdPaths";
+import { IUserPlant, IWatering, WateringFields } from "@/constants/IPlant";
+import { plantDoc, wateringDoc } from "@/helpers/firebase/householdPaths";
 import { QUEUED_WRITE_GRACE_MS } from "@/helpers/firebase/queuedWrite";
 
 /** One plant's part of a watering or snooze, with what's needed to undo it. */
@@ -15,6 +15,8 @@ export interface PlantWrite {
   plantName: string;
   written: Partial<WateringFields>;
   previous: WateringFields;
+  /** The history entry that goes with a watering. */
+  watering?: IWatering;
 }
 
 export interface WriteHooks {
@@ -49,6 +51,28 @@ function isRefused(error: unknown): boolean {
   );
 }
 
+function addToBatch(
+  batch: FirebaseFirestoreTypes.WriteBatch,
+  householdId: string,
+  { plantId, written, watering }: PlantWrite
+) {
+  const db = getFirestore();
+  batch.update(plantDoc(db, householdId, plantId), written);
+  if (watering) {
+    const { id, at, by } = watering;
+    batch.set(wateringDoc(db, householdId, plantId, id), { at, by });
+  }
+}
+
+function saveTogether(
+  householdId: string,
+  writes: PlantWrite[]
+): Promise<void> {
+  const batch = writeBatch(getFirestore());
+  writes.forEach((write) => addToBatch(batch, householdId, write));
+  return batch.commit();
+}
+
 /**
  * Saves a watering or snooze of one or more plants, all in one batch so the
  * server can tell they belong together. It isn't awaited: Firestore applies the
@@ -64,23 +88,16 @@ export function commitPlantWrites(
   writes: PlantWrite[],
   { onWaiting, onSettled }: WriteHooks = {}
 ): () => void {
-  const db = getFirestore();
   let cancelled = false;
 
   const save = async (): Promise<PlantWrite[]> => {
-    const batch = writeBatch(db);
-    writes.forEach(({ plantId, written }) =>
-      batch.update(plantDoc(db, householdId, plantId), written)
-    );
     try {
-      await batch.commit();
+      await saveTogether(householdId, writes);
       return [];
     } catch (error) {
       if (cancelled || writes.length === 1 || !isRefused(error)) throw error;
       const results = await Promise.allSettled(
-        writes.map(({ plantId, written }) =>
-          updateDoc(plantDoc(db, householdId, plantId), written)
-        )
+        writes.map((write) => saveTogether(householdId, [write]))
       );
       return writes.filter((_, i) => results[i].status === "rejected");
     }
@@ -116,7 +133,10 @@ function holds(plant: IUserPlant, values: Partial<WateringFields>): boolean {
   );
 }
 
-/** Restores plants that still hold what was written, and returns the others. */
+/**
+ * Restores plants that still hold what was written, and returns the others.
+ * The history entry goes too, unless the plant still shows that watering.
+ */
 function restoreUnchanged(
   householdId: string,
   writes: PlantWrite[]
@@ -128,13 +148,31 @@ function restoreUnchanged(
         transaction.get(plantDoc(db, householdId, plantId))
       )
     );
+    const entries = await Promise.all(
+      writes.map(({ plantId, watering }) =>
+        watering
+          ? transaction.get(wateringDoc(db, householdId, plantId, watering.id))
+          : null
+      )
+    );
     return writes.filter(({ plantId, previous, written }, i) => {
+      // The rules refuse to delete an entry that isn't there.
+      const deleteEntry = () => {
+        const entry = entries[i];
+        if (entry?.data()) transaction.delete(entry.ref);
+      };
       const plant = snapshots[i].data() as IUserPlant | undefined;
       if (!plant) return true;
       // The write never reached the server, so there is nothing to restore.
       if (holds(plant, previous)) return false;
-      if (!holds(plant, { ...previous, ...written })) return true;
+      if (!holds(plant, { ...previous, ...written })) {
+        if (plant.last_watered_date !== written.last_watered_date) {
+          deleteEntry();
+        }
+        return true;
+      }
       transaction.update(plantDoc(db, householdId, plantId), previous);
+      deleteEntry();
       return false;
     });
   });
@@ -174,9 +212,12 @@ export async function undoPlantWrites(
   if (!synced) {
     const db = getFirestore();
     const batch = writeBatch(db);
-    writes.forEach(({ plantId, previous }) =>
-      batch.update(plantDoc(db, householdId, plantId), previous)
-    );
+    writes.forEach(({ plantId, previous, watering }) => {
+      batch.update(plantDoc(db, householdId, plantId), previous);
+      if (watering) {
+        batch.delete(wateringDoc(db, householdId, plantId, watering.id));
+      }
+    });
     try {
       await batch.commit();
       return { skipped: [] };

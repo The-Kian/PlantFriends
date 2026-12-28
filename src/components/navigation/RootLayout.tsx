@@ -9,6 +9,7 @@ import SignupScreen from "@/screens/auth/signup";
 import PlantDetailsScreen from "@/screens/PlantDetails";
 import PlantSearchScreen from "@/screens/PlantSearch";
 import ProfileSettingsScreen from "@/screens/settings/profile";
+import WateringHistoryScreen from "@/screens/WateringHistory";
 
 import TabNavigator from "./TabNavigator";
 
@@ -51,6 +52,11 @@ export default function RootLayout({ initialRouteName }: RootLayoutProps) {
           <Stack.Screen
             name="PlantDetails"
             component={PlantDetailsScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="WateringHistory"
+            component={WateringHistoryScreen}
             options={{ headerShown: false }}
           />
         </>

@@ -45,9 +45,21 @@ const flush = async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockFirestore.update.mockReset().mockResolvedValue(undefined);
-  mockFirestore.batchCommit.mockResolvedValue(undefined);
+  mockFirestore.batchCommit.mockReset().mockResolvedValue(undefined);
 });
+
+/** What the server has: a plant, and the history entries that exist. */
+const serverHolds = (
+  plants: Record<string, IUserPlant | undefined>,
+  entryIds: string[] = [String(NOW)]
+) =>
+  mockFirestore.transactionGet.mockImplementation(async (ref) => ({
+    ref,
+    data: () =>
+      ref.id in plants
+        ? plants[ref.id]
+        : entryIds.includes(ref.id) || undefined,
+  }));
 
 describe("Given two plants to water", () => {
   describe("When the writes are built", () => {
@@ -81,13 +93,19 @@ describe("Given two plants to water", () => {
   });
 
   describe("When they are saved", () => {
-    it("Then one batch holds both", async () => {
+    it("Then one batch holds both, with a history entry for each", async () => {
       const onSettled = jest.fn();
 
       commitPlantWrites("household1", waterBoth(), { onSettled });
       await flush();
 
       expect(mockFirestore.batchUpdate).toHaveBeenCalledTimes(2);
+      const entries = mockFirestore.batchSet.mock.calls;
+      expect(entries.map(([ref]) => ref._path)).toEqual([
+        expect.stringMatching(`Plants/fern/Waterings/${NOW}$`),
+        expect.stringMatching(`Plants/cactus/Waterings/${NOW}$`),
+      ]);
+      expect(entries[0][1]).toEqual({ at: NOW, by: "user1" });
       expect(mockFirestore.batchCommit).toHaveBeenCalledTimes(1);
       expect(onSettled).toHaveBeenCalledWith([]);
     });
@@ -97,14 +115,20 @@ describe("Given two plants to water", () => {
     it("Then the other is still saved and the deleted one is reported", async () => {
       const onSettled = jest.fn();
       const writes = waterBoth();
-      mockFirestore.batchCommit.mockRejectedValue(firestoreError("not-found"));
-      mockFirestore.update.mockRejectedValueOnce(firestoreError("not-found"));
+      // The batch, then the first plant on its own.
+      mockFirestore.batchCommit
+        .mockRejectedValueOnce(firestoreError("not-found"))
+        .mockRejectedValueOnce(firestoreError("not-found"));
 
       commitPlantWrites("household1", writes, { onSettled });
       await flush();
 
-      expect(mockFirestore.update).toHaveBeenCalledTimes(2);
-      expect(mockFirestore.update).toHaveBeenLastCalledWith(writes[1].written);
+      expect(mockFirestore.batchCommit).toHaveBeenCalledTimes(3);
+      expect(mockFirestore.batchUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: "cactus" }),
+        writes[1].written
+      );
+      expect(mockFirestore.batchSet).toHaveBeenCalledTimes(4);
       expect(onSettled).toHaveBeenCalledWith([writes[0]]);
     });
   });
@@ -119,7 +143,7 @@ describe("Given two plants to water", () => {
       commitPlantWrites("household1", writes, { onSettled });
       await flush();
 
-      expect(mockFirestore.update).not.toHaveBeenCalled();
+      expect(mockFirestore.batchCommit).toHaveBeenCalledTimes(1);
       expect(onSettled).toHaveBeenCalledWith(writes, error);
     });
   });
@@ -154,10 +178,10 @@ describe("Given a watering to undo", () => {
   const [write] = waterBoth();
   const asWritten = { ...fern, ...write.written };
   const serverHas = (plant: IUserPlant | undefined) =>
-    mockFirestore.transactionGet.mockResolvedValue({ data: () => plant });
+    serverHolds({ fern: plant });
 
   describe("When nobody has touched the plant since", () => {
-    it("Then the old values go back", async () => {
+    it("Then the old values go back and the entry goes", async () => {
       serverHas(asWritten);
 
       const { skipped } = await undoPlantWrites("household1", [write], true);
@@ -166,20 +190,38 @@ describe("Given a watering to undo", () => {
         expect.objectContaining({ id: "fern" }),
         write.previous
       );
+      expect(mockFirestore.transactionDelete).toHaveBeenCalledWith(
+        expect.objectContaining({ id: String(NOW) })
+      );
       expect(skipped).toEqual([]);
     });
   });
 
+  describe("When the entry isn't there", () => {
+    it("Then it isn't deleted, which the rules would refuse", async () => {
+      serverHolds({ fern: asWritten }, []);
+
+      await undoPlantWrites("household1", [write], true);
+
+      expect(mockFirestore.transactionUpdate).toHaveBeenCalledTimes(1);
+      expect(mockFirestore.transactionDelete).not.toHaveBeenCalled();
+    });
+  });
+
   describe.each([
-    ["a housemate has watered it", { last_watered_date: NOW + 1 }],
-    ["its schedule has changed", { next_watering_date: NOW + 3 * DAY }],
-  ])("When %s since", (_, change) => {
+    // The entry goes unless the plant still shows that watering.
+    ["a housemate has watered it", { last_watered_date: NOW + 1 }, 1],
+    ["its schedule has changed", { next_watering_date: NOW + 3 * DAY }, 0],
+  ])("When %s since", (_, change, entriesDeleted) => {
     it("Then it is left alone and reported", async () => {
       serverHas({ ...asWritten, ...change });
 
       const { skipped } = await undoPlantWrites("household1", [write], true);
 
       expect(mockFirestore.transactionUpdate).not.toHaveBeenCalled();
+      expect(mockFirestore.transactionDelete).toHaveBeenCalledTimes(
+        entriesDeleted
+      );
       expect(skipped).toEqual([write]);
     });
   });
@@ -197,13 +239,10 @@ describe("Given a watering to undo", () => {
   describe("When the server refuses one plant of several", () => {
     it("Then the others still go back and that one is reported", async () => {
       const [, second] = waterBoth();
-      const onServer: Record<string, IUserPlant> = {
+      serverHolds({
         fern: asWritten,
         cactus: { ...cactus, ...second.written },
-      };
-      mockFirestore.transactionGet.mockImplementation(async ({ id }) => ({
-        data: () => onServer[id],
-      }));
+      });
       mockFirestore.transactionUpdate.mockImplementation(({ id }) => {
         if (id === "fern") throw firestoreError("permission-denied");
       });
@@ -233,9 +272,7 @@ describe("Given a watering to undo", () => {
           new Promise((_, reject) => (refuseSave = () => reject(refusal)))
         )
         .mockRejectedValueOnce(refusal);
-      mockFirestore.transactionGet.mockImplementation(async ({ id }) => ({
-        data: () => (id === "fern" ? undefined : cactus),
-      }));
+      serverHolds({ fern: undefined, cactus }, []);
       const onSettled = jest.fn();
 
       const cancel = commitPlantWrites("household1", [first, second], {
@@ -246,7 +283,7 @@ describe("Given a watering to undo", () => {
       refuseSave();
 
       expect(await undone).toEqual({ skipped: [first] });
-      expect(mockFirestore.update).not.toHaveBeenCalled();
+      expect(mockFirestore.batchCommit).toHaveBeenCalledTimes(2);
       expect(onSettled).not.toHaveBeenCalled();
     });
   });
@@ -259,6 +296,9 @@ describe("Given a watering to undo", () => {
       expect(mockFirestore.batchUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ id: "fern" }),
         write.previous
+      );
+      expect(mockFirestore.batchDelete).toHaveBeenCalledWith(
+        expect.objectContaining({ id: String(NOW) })
       );
       expect(mockFirestore.batchCommit).toHaveBeenCalledTimes(1);
     });
