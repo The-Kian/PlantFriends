@@ -81,6 +81,16 @@ function bulkWriter() {
 
 const db = {
   collection: collectionRef,
+  collectionGroup: (name) => ({
+    where: (field, op, value) => ({
+      get: async () => ({
+        docs: [...store.keys()]
+          .filter((path) => path.split("/").at(-2) === name)
+          .map(snapshot)
+          .filter((s) => s.data()[field] === value),
+      }),
+    }),
+  }),
   bulkWriter,
   recursiveDelete: async (ref) => {
     [...store.keys()]
@@ -202,6 +212,43 @@ describe("deleteAccount", () => {
       members: { u1: { displayName: "Kian" } },
     });
     expect(store.has("Users/u2")).toBe(false);
+  });
+
+  it("takes them off the watering history, in a household they left too", async () => {
+    store.set("Users/u2", { householdId: "u1", plantsMigratedAt: 1 });
+    store.set("Households/u1", {
+      memberIds: ["u1", "u2"],
+      members: { u1: { displayName: "Kian" }, u2: { displayName: "Sam" } },
+    });
+    store.set("Households/u1/Plants/p1", { addedBy: "u1", carerIds: ["u1"] });
+    store.set("Households/u1/Plants/p1/Waterings/10", { at: 10, by: "u2" });
+    store.set("Households/u1/Plants/p1/Waterings/20", { at: 20, by: "u1" });
+    store.set("Households/old/Plants/p9/Waterings/5", { at: 5, by: "u2" });
+
+    await deleteAccount({}, { auth: { uid: "u2" } });
+
+    expect(store.get("Households/u1/Plants/p1/Waterings/10")).toEqual({
+      at: 10,
+      by: null,
+    });
+    expect(store.get("Households/u1/Plants/p1/Waterings/20").by).toBe("u1");
+    expect(store.get("Households/old/Plants/p9/Waterings/5").by).toBeNull();
+  });
+
+  it("changes nothing when the watering history can't be searched", async () => {
+    store.set("Users/u1", { householdId: "u1", plantsMigratedAt: 1 });
+    store.set("Households/u1", { memberIds: ["u1"], members: { u1: {} } });
+    const before = [...store.keys()];
+    const search = jest.spyOn(db, "collectionGroup").mockImplementation(() => {
+      throw new Error("The query requires an index");
+    });
+
+    await expect(
+      deleteAccount({}, { auth: { uid: "u1" } })
+    ).rejects.toMatchObject({ code: "internal" });
+    search.mockRestore();
+
+    expect([...store.keys()]).toEqual(before);
   });
 
   it("revokes the invites they made, and only theirs", async () => {

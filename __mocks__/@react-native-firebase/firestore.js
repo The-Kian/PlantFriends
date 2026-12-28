@@ -106,13 +106,16 @@ const doc = jest.fn((collectionRefOrDb, id) => {
 
 const where = jest.fn((field, op, val) => ({ type: 'where', field, op, val }));
 
+const orderBy = jest.fn((field, direction) => ({ type: 'orderBy', field, direction }));
+const limit = jest.fn((count) => ({ type: 'limit', count }));
+
 const query = jest.fn((collectionRef, ...constraints) => {
   // If this is a legacy collectionRef (from tests) that supports .where/.get,
   // call its where() for each constraint and return the collectionRef so
   // getDocs can call .get() on it.
   if (collectionRef && typeof collectionRef.where === 'function') {
     for (const c of constraints) {
-      if (c && c.field) {
+      if (c && c.type === 'where') {
         collectionRef.where(c.field, c.op, c.val);
       }
     }
@@ -141,6 +144,8 @@ const getDocs = jest.fn(async (queryOrCollection) => {
   const resolved = await _mockGet();
   return { empty: resolved.empty, docs: resolved.docs };
 });
+
+const getDocsFromServer = jest.fn((ref) => getDocs(ref));
 
 const getDoc = jest.fn(async (docRef) => {
   if (docRef && typeof docRef.get === "function") {
@@ -174,26 +179,38 @@ const updateDoc = jest.fn(async (docRef, data) => {
 
 // Live listeners: calls back once with whatever `_mockGet` resolves to, and
 // returns an unsubscribe function. Tests can override per call.
-const onSnapshot = jest.fn((ref, onNext) => {
-  Promise.resolve(_mockGet()).then((snap) => onNext && onNext(snap));
+const onSnapshot = jest.fn((ref, ...args) => {
+  const onNext = args.find((arg) => typeof arg === 'function');
+  const metadata = { fromCache: false, hasPendingWrites: false };
+  Promise.resolve(_mockGet()).then(
+    (snap) => onNext && onNext(snap && { metadata, ...snap })
+  );
   return jest.fn();
 });
 
 const _mockBatchSet = jest.fn();
 const _mockBatchUpdate = jest.fn();
+const _mockBatchDelete = jest.fn();
 const _mockBatchCommit = jest.fn().mockResolvedValue(undefined);
 const writeBatch = jest.fn(() => ({
   set: _mockBatchSet,
   update: _mockBatchUpdate,
-  delete: jest.fn(),
+  delete: _mockBatchDelete,
   commit: _mockBatchCommit,
 }));
 
 // Runs the callback once. `_mockTransactionGet` answers its reads.
 const _mockTransactionGet = jest.fn();
+const _mockTransactionSet = jest.fn();
 const _mockTransactionUpdate = jest.fn();
+const _mockTransactionDelete = jest.fn();
 const runTransaction = jest.fn(async (_db, callback) =>
-  callback({ get: _mockTransactionGet, update: _mockTransactionUpdate }),
+  callback({
+    get: _mockTransactionGet,
+    set: _mockTransactionSet,
+    update: _mockTransactionUpdate,
+    delete: _mockTransactionDelete,
+  }),
 );
 
 const serverTimestamp = jest.fn(() => 'SERVER_TIMESTAMP');
@@ -217,7 +234,10 @@ firestoreMock.collection = collection;
 firestoreMock.doc = doc;
 firestoreMock.where = where;
 firestoreMock.query = query;
+firestoreMock.orderBy = orderBy;
+firestoreMock.limit = limit;
 firestoreMock.getDocs = getDocs;
+firestoreMock.getDocsFromServer = getDocsFromServer;
 firestoreMock.getDoc = getDoc;
 firestoreMock.setDoc = setDoc;
 firestoreMock.deleteDoc = deleteDoc;
@@ -231,9 +251,12 @@ firestoreMock.deleteField = deleteField;
 firestoreMock._mockBatchSet = _mockBatchSet;
 firestoreMock._mockBatchCommit = _mockBatchCommit;
 firestoreMock._mockBatchUpdate = _mockBatchUpdate;
+firestoreMock._mockBatchDelete = _mockBatchDelete;
 firestoreMock.runTransaction = runTransaction;
 firestoreMock._mockTransactionGet = _mockTransactionGet;
+firestoreMock._mockTransactionSet = _mockTransactionSet;
 firestoreMock._mockTransactionUpdate = _mockTransactionUpdate;
+firestoreMock._mockTransactionDelete = _mockTransactionDelete;
 
 module.exports = firestoreMock;
 module.exports.default = firestoreMock;

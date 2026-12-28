@@ -15,7 +15,8 @@ jest.mock(
 );
 
 const { createFakeFirestore } = require("./fakeFirestore");
-const { notifyWatering } = require("./notifications");
+const admin = require("./admin");
+const { notifyWatering, onPlantWritten } = require("./notifications");
 
 const NOW = Date.parse("2026-10-05T10:00:00Z");
 
@@ -103,6 +104,47 @@ describe("notifyWatering", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("sends nothing for a watering added for an earlier day", async () => {
+    const send = jest.fn(async () => 1);
+    // 23:30 in London the evening before.
+    const late = {
+      ...watered,
+      last_watered_date: Date.parse("2026-10-04T22:30:00Z"),
+    };
+    const args = { before, householdId: "h1", plantId: "p1", now: NOW, send };
+
+    await notifyWatering({ ...args, db: dbWith({ p1: late }), after: late });
+    expect(send).not.toHaveBeenCalled();
+
+    const early = {
+      ...watered,
+      last_watered_date: Date.parse("2026-10-04T23:30:00Z"),
+    };
+    await notifyWatering({ ...args, db: dbWith({ p1: early }), after: early });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing when a correction moves the watering later", async () => {
+    const send = jest.fn();
+    const corrected = {
+      ...watered,
+      last_watered_date: NOW + 1000,
+      watering_corrected_at: NOW + 2000,
+    };
+
+    await notifyWatering({
+      db: dbWith({ p1: corrected }),
+      before: watered,
+      after: corrected,
+      householdId: "h1",
+      plantId: "p1",
+      now: NOW + 2000,
+      send,
+    });
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("sends nothing when an undo puts an earlier watering back", async () => {
     const send = jest.fn();
     const alexs = { ...watered, last_watered_date: NOW - 1000, last_watered_by: "alex" };
@@ -166,5 +208,39 @@ describe("notifyWatering", () => {
       expect(send).toHaveBeenCalledTimes(1);
       expect(send.mock.calls[0][2].title).toBe("Kian watered your Monstera 💧");
     });
+  });
+});
+
+describe("onPlantWritten", () => {
+  const path = "Households/h1/Plants/p1";
+  const change = (from, to) => ({
+    before: { exists: Boolean(from), data: () => from, ref: admin.db().doc(path) },
+    after: { exists: Boolean(to), data: () => to, ref: admin.db().doc(path) },
+  });
+  const run = (from, to) =>
+    onPlantWritten(change(from, to), {
+      params: { householdId: "h1", plantId: "p1" },
+    });
+
+  it("deletes a plant's history with it", async () => {
+    const fake = dbWith({});
+    fake.recursiveDelete = jest.fn(async () => {});
+    admin.db.mockReturnValue(fake);
+
+    await run(watered, null);
+
+    expect(fake.recursiveDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ path: `${path}/Waterings` })
+    );
+  });
+
+  it("files the watering before this one", async () => {
+    const fake = dbWith({ p1: watered });
+    admin.db.mockReturnValue(fake);
+
+    await run(before, watered);
+
+    const entry = await fake.doc(`${path}/Waterings/1`).get();
+    expect(entry.data()).toEqual({ at: 1, by: null });
   });
 });

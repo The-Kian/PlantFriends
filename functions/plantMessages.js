@@ -33,12 +33,15 @@ function formatDue(epochMs, now, timeZone) {
 
 /**
  * True when this write is a watering (not an edit, create or delete). An undo
- * puts an earlier date back, so the date has to move forward.
+ * puts an earlier date back, so the date has to move forward. Correcting the
+ * history can move it forward too, and sets `watering_corrected_at` to say so.
  */
 function isWatering(before, after) {
   return Boolean(
     before &&
       after &&
+      (before.watering_corrected_at || null) ===
+        (after.watering_corrected_at || null) &&
       after.last_watered_by &&
       after.last_watered_date &&
       after.last_watered_date > (before.last_watered_date || 0),

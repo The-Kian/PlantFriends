@@ -82,6 +82,24 @@ function createFakeFirestore() {
   const db = {
     doc: docRef,
     collection: collectionRef,
+    bulkWriter: () => {
+      const ops = [];
+      return {
+        set: (ref, data) => ops.push(() => applySet(ref.path, data)),
+        update: (ref, changes) => ops.push(() => applyUpdate(ref.path, changes)),
+        close: async () => ops.forEach((op) => op()),
+      };
+    },
+    collectionGroup: (name) => ({
+      where: (field, op, value) => ({
+        get: async () => ({
+          docs: [...store.keys()]
+            .filter((path) => path.split("/").at(-2) === name)
+            .map(snapshot)
+            .filter((d) => op === "==" && d.get(field) === value),
+        }),
+      }),
+    }),
     runTransaction: async (callback) => {
       const ops = [];
       const transaction = {

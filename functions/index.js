@@ -19,6 +19,7 @@ const {
 } = require("./guards");
 const { unlinkWrites } = require("./householdAdmin");
 const { logFor } = require("./log");
+const { forgetWaterer } = require("./waterings");
 const { mapTreflePlantToIPlant, saveToCatalogue } = require("./treflePlant");
 const {
   createInviteHandler,
@@ -125,14 +126,15 @@ exports.searchPlants = functions
 /**
  * deleteAccount — HTTPS callable that deletes the calling user's account.
  *
- * 1. Copies an anonymised version of each of their plants into the
+ * 1. Takes them off the watering history of every plant, wherever it is.
+ * 2. Copies an anonymised version of each of their plants into the
  *    `AnonymousPlants` collection (not readable by clients).
- * 2. Deletes their household with its plants if they are its only member.
+ * 3. Deletes their household with its plants if they are its only member.
  *    In a shared household every plant stays: they come off the members and
  *    carers, as leaving does (unlinkWrites), plants only they looked after
  *    become shared, and `addedBy`/`userId` are cleared on the ones they added.
- * 3. Deletes `Users/{uid}` and everything under it.
- * 4. Deletes the Firebase Auth user.
+ * 4. Deletes `Users/{uid}` and everything under it.
+ * 5. Deletes the Firebase Auth user.
  *
  * Runs with the Admin SDK, so it does not need a recent login. Safe to call
  * again if a previous attempt failed part way.
@@ -147,6 +149,10 @@ exports.deleteAccount = functions
     const userRef = db.collection("Users").doc(uid);
 
     try {
+      // First, because it needs an index: if that isn't ready, this fails
+      // before anything is deleted.
+      await forgetWaterer(db, uid);
+
       const userSnap = await userRef.get();
       const userData = userSnap.exists ? userSnap.data() : {};
       const householdRef = db

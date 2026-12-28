@@ -87,4 +87,11 @@ function inQuietHours(epochMs, timeZone) {
   return hour >= QUIET_FROM_HOUR || hour < QUIET_UNTIL_HOUR;
 }
 
-module.exports = { notifyAt, inQuietHours, localParts, QUIET_FROM_HOUR, QUIET_UNTIL_HOUR, DAY_MS };
+/** True when both times fall on the same calendar day in `timeZone`. */
+function isSameDay(a, b, timeZone) {
+  const zone = validTimeZone(timeZone);
+  const [one, other] = [localParts(a, zone), localParts(b, zone)];
+  return one.year === other.year && one.month === other.month && one.day === other.day;
+}
+
+module.exports = { notifyAt, inQuietHours, isSameDay, localParts, QUIET_FROM_HOUR, QUIET_UNTIL_HOUR, DAY_MS };
