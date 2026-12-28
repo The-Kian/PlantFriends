@@ -1,6 +1,7 @@
 import {
   formatWateringTime,
   parseWatering,
+  withCurrentSeconds,
   withLatestWatering,
 } from "@/helpers/plants/wateringHistory";
 import { mockUserPlant } from "@/test-utils/MockPlant";
@@ -45,6 +46,17 @@ describe("Given a plant's own last watering", () => {
 
   it("Then a plant that was never watered adds nothing", () => {
     expect(withLatestWatering(mockUserPlant, [], false)).toEqual([]);
+  });
+});
+
+describe("Given a time from a picker", () => {
+  it("Then it gets the current seconds, and this minute isn't the future", () => {
+    const now = new Date(2026, 11, 28, 12, 30, 41, 123).getTime();
+    const picked = new Date(2026, 11, 27, 9, 15).getTime();
+    expect(withCurrentSeconds(picked, now)).toBe(
+      new Date(2026, 11, 27, 9, 15, 41, 123).getTime()
+    );
+    expect(withCurrentSeconds(now, now)).toBe(now);
   });
 });
 

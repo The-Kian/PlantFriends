@@ -1,6 +1,11 @@
 import { mockUserPlant } from "@/test-utils/MockPlant";
 
-import { canEditPlant, canRemovePlant, isCarer } from "./permissions";
+import {
+  canChangeWatering,
+  canEditPlant,
+  canRemovePlant,
+  isCarer,
+} from "./permissions";
 
 describe("plant permissions", () => {
   const personal = {
@@ -27,6 +32,14 @@ describe("plant permissions", () => {
     const notCarer = { ...shared, carerIds: ["a"] };
     expect(canEditPlant(notCarer, "c")).toBe(false);
     expect(canRemovePlant(notCarer, "c")).toBe(true);
+  });
+
+  it("lets you change only your own waterings, on plants you may water", () => {
+    const by = (uid: string | null) => ({ id: "1", at: 1, by: uid });
+    expect(canChangeWatering(shared, by("b"), "b")).toBe(true);
+    expect(canChangeWatering(shared, by("a"), "b")).toBe(false);
+    expect(canChangeWatering(shared, by(null), "b")).toBe(false);
+    expect(canChangeWatering(personal, by("b"), "b")).toBe(false);
   });
 
   it("allows nothing when signed out", () => {

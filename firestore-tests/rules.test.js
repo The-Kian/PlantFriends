@@ -16,6 +16,7 @@ const {
   deleteDoc,
   deleteField,
   setLogLevel,
+  runTransaction,
   writeBatch,
 } = require("firebase/firestore");
 
@@ -311,6 +312,25 @@ describe("Household plants", () => {
       await assertFails(deleteDoc(entry(BOB, 1)));
       await assertFails(deleteDoc(entry(BOB, 3)));
       await assertSucceeds(deleteDoc(entry(BOB, 2)));
+    });
+
+    test("you can move your own watering and correct the plant in one go", async () => {
+      const firestore = db(BOB);
+      const ref = doc(firestore, "Households/h1/Plants/shared");
+      await assertSucceeds(
+        runTransaction(firestore, async (transaction) => {
+          await transaction.get(ref);
+          // An entry that isn't there can be looked for.
+          await transaction.get(doc(ref, "Waterings/99"));
+          transaction.delete(doc(ref, "Waterings/2"));
+          transaction.set(doc(ref, "Waterings/9"), { at: 9, by: BOB });
+          transaction.update(ref, {
+            ...watering(),
+            last_watered_by: ALICE,
+            watering_corrected_at: now,
+          });
+        }),
+      );
     });
 
     test("a member can mark a correction on a shared plant", async () => {

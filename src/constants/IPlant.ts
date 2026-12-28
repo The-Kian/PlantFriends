@@ -95,6 +95,11 @@ export interface IUserPlant {
   snoozed_until?: number | null;
   /** uid of whoever snoozed it */
   snoozed_by?: string | null;
+  /**
+   * When correcting the watering history last changed this plant. It tells the
+   * server that the new `last_watered_date` isn't someone watering it.
+   */
+  watering_corrected_at?: number | null;
 }
 
 /**

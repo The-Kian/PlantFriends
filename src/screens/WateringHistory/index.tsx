@@ -1,5 +1,5 @@
 import { RouteProp, useRoute } from "@react-navigation/native";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { FlatList } from "react-native";
@@ -11,7 +11,10 @@ import ScreenHeader from "@/components/ui/Views/ScreenHeader";
 import { ThemedView } from "@/components/ui/Views/ThemedView";
 import HistoryStatus from "@/components/watering/HistoryStatus";
 import WateringRow from "@/components/watering/WateringRow";
-import { IUserPlant } from "@/constants/IPlant";
+import WateringSheet from "@/components/watering/WateringSheet";
+import { IUserPlant, IWatering } from "@/constants/IPlant";
+import { AuthContext } from "@/context/auth/AuthProvider";
+import { canChangeWatering } from "@/helpers/plants/permissions";
 import { useWaterings } from "@/hooks/plants/useWaterings";
 import { RootState } from "@/store/store";
 import { Spacing } from "@/theme/Spacing";
@@ -24,6 +27,8 @@ const WateringList = ({ plant }: { plant: IUserPlant }) => {
   const insets = useSafeAreaInsets();
   const [count, setCount] = useState(PAGE_SIZE);
   const { waterings, hasMore, status, retry } = useWaterings(plant, count);
+  const uid = useContext(AuthContext).user?.uid;
+  const [open, setOpen] = useState<IWatering | null>(null);
 
   // Only once the last page has arrived, or a fast scroll asks for them all.
   const loadMore = () => {
@@ -31,24 +36,42 @@ const WateringList = ({ plant }: { plant: IUserPlant }) => {
   };
 
   return (
-    <FlatList
-      testID="watering-history-list"
-      data={waterings}
-      keyExtractor={({ id }) => id}
-      renderItem={({ item }) => <WateringRow watering={item} />}
-      ListFooterComponent={
-        <HistoryStatus
-          status={status}
-          isEmpty={waterings.length === 0}
-          onRetry={retry}
+    <>
+      <FlatList
+        testID="watering-history-list"
+        data={waterings}
+        keyExtractor={({ id }) => id}
+        renderItem={({ item }) => (
+          <WateringRow
+            watering={item}
+            onPress={
+              canChangeWatering(plant, item, uid)
+                ? () => setOpen(item)
+                : undefined
+            }
+          />
+        )}
+        ListFooterComponent={
+          <HistoryStatus
+            status={status}
+            isEmpty={waterings.length === 0}
+            onRetry={retry}
+          />
+        }
+        onEndReached={loadMore}
+        contentContainerStyle={[
+          styles.list,
+          { paddingBottom: insets.bottom + Spacing.xxl },
+        ]}
+      />
+      {open && (
+        <WateringSheet
+          plant={plant}
+          watering={open}
+          onClose={() => setOpen(null)}
         />
-      }
-      onEndReached={loadMore}
-      contentContainerStyle={[
-        styles.list,
-        { paddingBottom: insets.bottom + Spacing.xxl },
-      ]}
-    />
+      )}
+    </>
   );
 };
 

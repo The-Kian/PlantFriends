@@ -9,17 +9,19 @@ export const styles = StyleSheet.create({
     minHeight: ROW_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: Spacing.small,
     paddingVertical: Spacing.small,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   when: {
     flexShrink: 0,
     maxWidth: "70%",
   },
   who: {
-    flexShrink: 1,
+    flex: 1,
     textAlign: "right",
   },
 });

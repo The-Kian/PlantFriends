@@ -15,6 +15,9 @@ const mockNavigate = jest.fn();
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 jest.mock("@/hooks/plants/useWaterings");
 
 const at = (day: number) => new Date(2020, 0, day, 9, 30).getTime();
@@ -65,6 +68,23 @@ describe("Given the watering history on a plant's page", () => {
       expect(
         screen.queryByRole("button", { name: "See all waterings" })
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe("When one of them is pressed", () => {
+    it("Then your own opens to be changed, and a housemate's doesn't", async () => {
+      show({ waterings: [entry(4, "user1"), entry(3, "user2")] });
+
+      expect(
+        screen.queryByRole("button", { name: /Sam$/ })
+      ).not.toBeOnTheScreen();
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: /You$/ }));
+
+      expect(
+        screen.getByRole("button", { name: "Edit time" })
+      ).toBeOnTheScreen();
     });
   });
 
