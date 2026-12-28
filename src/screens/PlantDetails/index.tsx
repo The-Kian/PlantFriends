@@ -13,6 +13,7 @@ import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { ThemedText } from "@/components/ui/Text/ThemedText";
 import ScreenHeader from "@/components/ui/Views/ScreenHeader";
 import { ThemedView } from "@/components/ui/Views/ThemedView";
+import WateringHistory from "@/components/watering/WateringHistory";
 import { WateringPrediction } from "@/components/watering/WateringPrediction";
 import { IPlant, IUserPlant } from "@/constants/IPlant";
 import { AuthContext } from "@/context/auth/AuthProvider";
@@ -282,6 +283,7 @@ const PlantDetailsScreen = () => {
                 : undefined
             }
           />
+          <WateringHistory plant={userPlant} />
           {hasHousemates && (
             <View style={cardStyle}>
               <SwitchField

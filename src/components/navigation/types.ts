@@ -5,6 +5,7 @@ export type RootStackParamList = {
   Profile: undefined;
   PlantSearch: undefined;
   PlantDetails: { plantId: string };
+  WateringHistory: { plantId: string };
   SubmitPlant: undefined;
   Tab: undefined;
   Initial: undefined;

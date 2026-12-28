@@ -113,6 +113,19 @@ export type WateringFields = Required<
   >
 >;
 
+/**
+ * One entry in a plant's watering history, at
+ * `Households/{id}/Plants/{plantId}/Waterings/{at}`. See functions/waterings.js.
+ */
+export interface IWatering {
+  /** `at` as text, so a watering can't be filed twice. */
+  id: string;
+  /** When it was watered (ms since epoch) */
+  at: number;
+  /** uid of whoever watered it, or null if that isn't known any more */
+  by: string | null;
+}
+
 /** Per-user notification switches, stored on `Users/{uid}.notificationPrefs`. */
 export interface INotificationPrefs {
   /** "Time to water the Monstera" and the next-day nudge. On unless switched off. */

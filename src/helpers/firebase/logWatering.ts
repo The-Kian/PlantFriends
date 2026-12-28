@@ -23,6 +23,7 @@ export function wateringWrites(
     plantId: plant.id,
     plantName: plantDisplayName(plant),
     previous: previousFields(plant),
+    watering: { id: String(now), at: now, by: waterer.uid },
     written: {
       last_watered_date: now,
       next_watering_date:
