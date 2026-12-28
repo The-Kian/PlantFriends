@@ -4,7 +4,8 @@
  * onPlantWritten — when someone waters a plant, tells its other carers it's
  * done ("Kian watered your Monstera"), so nobody waters it twice. Plants
  * watered together ("Water all") make one message. It also plans the plant's
- * next watering reminder (./reminders.js).
+ * next watering reminder (./reminders.js), and keeps the watering history
+ * complete (./waterings.js).
  *
  * See docs/household-sharing-plan.md.
  */
@@ -14,7 +15,7 @@ const admin = require("./admin");
 const { MAX_INSTANCES } = require("./guards");
 const { logFor } = require("./log");
 const { basePlantName, householdTimeZone } = require("./lookups");
-const { inQuietHours } = require("./notifyAt");
+const { inQuietHours, isSameDay } = require("./notifyAt");
 const { sendToUsers } = require("./push");
 const { planReminder } = require("./reminders");
 const {
@@ -22,6 +23,7 @@ const {
   isWatering,
   plantName,
 } = require("./plantMessages");
+const { filePreviousWatering, wateringsOf } = require("./waterings");
 
 /**
  * The plants watered together with this one, itself included. "Water all"
@@ -63,6 +65,9 @@ async function notifyWatering({
   // would be hours old by then and no use to anyone, and the plant's next
   // reminder is already planned from the new due date.
   if (inQuietHours(now, timeZone)) return 0;
+  // A watering added for an earlier day is history, not news, and "No need to
+  // water it" may no longer be true.
+  if (!isSameDay(after.last_watered_date, now, timeZone)) return 0;
 
   const group = await wateringGroup(db, householdId, after);
   if (group.length === 0 || group[0].id !== plantId) return 0;
@@ -112,6 +117,11 @@ const onPlantWritten = functions
           after,
           now,
         }),
+        filePreviousWatering({ db, ref: change.after.ref, before, after }),
+        // Deleting a document leaves its subcollections behind.
+        before && !after
+          ? db.recursiveDelete(wateringsOf(change.before.ref))
+          : null,
       ]);
     } catch (error) {
       log.error("onPlantWritten failed", {

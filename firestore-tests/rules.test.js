@@ -253,7 +253,7 @@ describe("Household plants", () => {
     await assertFails(updateDoc(p(EVE, "shared"), snooze()));
   });
 
-  test("25 plants can be watered in one batch", async () => {
+  test("25 plants and their history can be written in one batch", async () => {
     const ids = Array.from({ length: 25 }, (_, i) => `many${i}`);
     await env.withSecurityRulesDisabled(async (ctx) => {
       for (const id of ids) {
@@ -265,8 +265,61 @@ describe("Household plants", () => {
     });
     const firestore = db(BOB);
     const batch = writeBatch(firestore);
-    ids.forEach((id) => batch.update(doc(firestore, `Households/h1/Plants/${id}`), watering()));
+    ids.forEach((id) => {
+      const ref = doc(firestore, `Households/h1/Plants/${id}`);
+      const write = watering();
+      batch.update(ref, write);
+      const at = write.last_watered_date;
+      batch.set(doc(ref, `Waterings/${at}`), { at, by: BOB });
+    });
     await assertSucceeds(batch.commit());
+  });
+
+  describe("Watering history", () => {
+    const entry = (uid, at, id = "shared") =>
+      doc(db(uid), `Households/h1/Plants/${id}/Waterings/${at}`);
+    const now = Date.now();
+
+    beforeEach(() =>
+      env.withSecurityRulesDisabled(async (ctx) => {
+        const path = "Households/h1/Plants/shared/Waterings";
+        await setDoc(doc(ctx.firestore(), `${path}/1`), { at: 1, by: ALICE });
+        await setDoc(doc(ctx.firestore(), `${path}/2`), { at: 2, by: BOB });
+        await setDoc(doc(ctx.firestore(), `${path}/3`), { at: 3, by: null });
+      }),
+    );
+
+    test("members can read it, and nobody else", async () => {
+      await assertSucceeds(getDoc(entry(BOB, 1)));
+      await assertFails(getDoc(entry(EVE, 1)));
+      await assertFails(getDoc(entry(null, 1)));
+    });
+
+    test("you can add your own entries, as they should be", async () => {
+      await assertSucceeds(setDoc(entry(BOB, now), { at: now, by: BOB }));
+      await assertFails(setDoc(entry(BOB, 10), { at: 10, by: ALICE }));
+      await assertFails(setDoc(entry(BOB, 10), { at: 10, by: null }));
+      await assertFails(setDoc(entry(BOB, 10), { at: "10", by: BOB }));
+      await assertFails(setDoc(entry(BOB, 10), { at: 10, by: BOB, note: "x" }));
+      const later = now + 2 * 24 * 60 * 60 * 1000;
+      await assertFails(setDoc(entry(BOB, later), { at: later, by: BOB }));
+      await assertFails(setDoc(entry(EVE, 10), { at: 10, by: EVE }));
+    });
+
+    test("you can delete only your own, and change none", async () => {
+      await assertFails(updateDoc(entry(BOB, 2), { at: 5 }));
+      await assertFails(deleteDoc(entry(BOB, 1)));
+      await assertFails(deleteDoc(entry(BOB, 3)));
+      await assertSucceeds(deleteDoc(entry(BOB, 2)));
+    });
+
+    test("a member can mark a correction on a shared plant", async () => {
+      await assertSucceeds(
+        updateDoc(p(BOB, "shared"), { ...watering(), watering_corrected_at: now }),
+      );
+      await assertFails(updateDoc(p(BOB), { watering_corrected_at: now }));
+      await assertFails(updateDoc(p(BOB, "shared"), { watering_corrected_at: "now" }));
+    });
   });
 
   test("a carer can edit a shared plant they look after", async () => {

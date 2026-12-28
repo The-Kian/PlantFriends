@@ -10,6 +10,8 @@ const admin = require("./admin");
 
 const { generateCode, normaliseCode } = require("./inviteCode");
 const { displayNameFor, linkWrites, moveWrites, unlinkWrites } = require("./householdAdmin");
+const { logFor } = require("./log");
+const { isAlreadyExists, readHistories, writeHistories } = require("./waterings");
 
 const MAX_MEMBERS = 10;
 const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -19,10 +21,6 @@ const CODE_ATTEMPTS = 3;
 // normally just one and the cap holds without a separate check.
 
 const { HttpsError } = functions.https;
-
-// Firestore's "document already exists" error, as the Admin SDK reports it.
-const isAlreadyExists = (error) =>
-  Boolean(error) && (error.code === 6 || error.code === "already-exists");
 
 /** The invite documents whose `field` equals `value`. */
 async function invitesWhere(db, field, value) {
@@ -108,7 +106,9 @@ async function joinHouseholdHandler({ db, uid, authToken, data, now }) {
   }
   const preview = Boolean(data && data.preview === true);
 
-  return db.runTransaction(async (transaction) => {
+  // The watering history of the plants they bring, set by the transaction.
+  let histories = [];
+  const result = await db.runTransaction(async (transaction) => {
     // Firestore wants every read before any write.
     const inviteSnap = await transaction.get(db.doc(`Invites/${code}`));
     const invite = inviteSnap.exists ? inviteSnap.data() : null;
@@ -154,6 +154,13 @@ async function joinHouseholdHandler({ db, uid, authToken, data, now }) {
       };
     }
 
+    // Kept in memory: once the old plants are deleted, so is their history.
+    histories = await readHistories(
+      transaction,
+      oldRef.collection("Plants"),
+      oldPlants.map(({ id }) => id),
+    );
+
     const name = displayNameFor({
       displayName: profile.displayName || (authToken && authToken.name),
       email: authToken && authToken.email,
@@ -177,6 +184,22 @@ async function joinHouseholdHandler({ db, uid, authToken, data, now }) {
 
     return { householdId, householdName: household.name };
   });
+
+  // Outside the transaction, which has a size limit. They have joined by now,
+  // so a failure here is logged, not raised.
+  if (!preview) {
+    try {
+      const plantsRef = db.doc(`Households/${result.householdId}`).collection("Plants");
+      await writeHistories(db, plantsRef, histories);
+    } catch (error) {
+      logFor("households").error("Couldn't move watering history", {
+        uid,
+        householdId: result.householdId,
+        message: error && error.message,
+      });
+    }
+  }
+  return result;
 }
 
 /**

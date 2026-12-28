@@ -84,6 +84,7 @@ service cloud.firestore {
         && optNumber(data, 'custom_watering_schedule')
         && optNumber(data, 'snoozed_until')
         && optString(data, 'snoozed_by', 128)
+        && optNumber(data, 'watering_corrected_at')
         && optBool(data, 'reminders_enabled')
         && optBool(data, 'is_favorite')
         && optBool(data, 'shared')
@@ -97,10 +98,10 @@ service cloud.firestore {
     }
 
     // The fields a watering, a snooze or an undo writes (WateringFields in
-    // src/constants/IPlant.ts).
+    // src/constants/IPlant.ts), and the mark left by correcting the history.
     function wateringKeys() {
       return ['last_watered_date', 'next_watering_date', 'last_watered_by', 'last_watered_by_name',
-              'snoozed_until', 'snoozed_by'];
+              'snoozed_until', 'snoozed_by', 'watering_corrected_at'];
     }
 
     // The person who added a plant, or someone who looks after it.
@@ -152,6 +153,22 @@ service cloud.firestore {
                    .hasOnly(wateringKeys())));
         allow delete: if isMember(hid)
           && (isCarer(resource.data) || resource.data.get('shared', false) == true);
+
+        // The plant's watering history. You add and remove only your own
+        // entries; changing the time is a delete and a create.
+        // This doesn't check that you may water the plant: reading the plant
+        // for each entry goes over the limit on reads, and "Water all" is then
+        // refused from 20 plants up.
+        match /Waterings/{wateringId} {
+          allow read: if isMember(hid);
+          // A day's grace, for a phone whose clock is fast.
+          allow create: if isMember(hid)
+            && request.resource.data.keys().hasOnly(['at', 'by'])
+            && request.resource.data.by == request.auth.uid
+            && request.resource.data.at is number
+            && request.resource.data.at < request.time.toMillis() + 86400000;
+          allow delete: if isMember(hid) && resource.data.by == request.auth.uid;
+        }
       }
     }
 

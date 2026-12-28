@@ -9,9 +9,10 @@ jest.mock("firebase-functions/v1", () => {
       this.code = code;
     }
   }
-  return { https: { HttpsError } };
+  return { https: { HttpsError }, logger: { error: jest.fn() } };
 }, { virtual: true });
 
+const { logger } = require("firebase-functions/v1");
 const { createFakeFirestore } = require("./fakeFirestore");
 const {
   createInviteHandler,
@@ -219,6 +220,32 @@ describe("joinHouseholdHandler", () => {
 
   it("still runs the checks when previewing", async () => {
     await rejectsWith(join({ code: "AAAAAAAA", preview: true }), "not-found");
+  });
+
+  it("brings each plant's watering history along, but not for a preview", async () => {
+    const moved = "Households/flat/Plants/fern/Waterings/10";
+    fake.store.set("Households/sam/Plants/fern/Waterings/10", { at: 10, by: "sam" });
+
+    await join({ code: CODE, preview: true });
+    expect(fake.store.has(moved)).toBe(false);
+
+    await join({ code: CODE });
+    expect(fake.store.get(moved)).toEqual({ at: 10, by: "sam" });
+  });
+
+  it("still joins when the history can't be copied", async () => {
+    fake.store.set("Households/sam/Plants/fern/Waterings/10", { at: 10, by: "sam" });
+    db.bulkWriter = () => {
+      throw new Error("unavailable");
+    };
+
+    const result = await join({ code: CODE });
+
+    expect(result.householdId).toBe("flat");
+    expect(logger.error).toHaveBeenCalledWith(
+      "Couldn't move watering history",
+      expect.objectContaining({ message: "unavailable" }),
+    );
   });
 
   it("adds the joiner, moves their plants and removes their old household", async () => {

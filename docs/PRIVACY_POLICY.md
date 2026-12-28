@@ -1,6 +1,6 @@
 # Plant Friends Privacy Policy
 
-_Last updated: 15 November 2026_
+_Last updated: 28 December 2026_
 
 Plant Friends ("we", "the app") is made by Kian Popat. This policy explains what data the app collects and what we do with it.
 
@@ -27,7 +27,7 @@ Data is stored with Google Firebase (Authentication, Cloud Firestore, Cloud Func
 
 You can delete your account at any time in **Profile → Delete account**. This permanently deletes your account, email address, display name, push token, notes, custom plant names and your link to every plant.
 
-**If you share a household:** the plants stay with the housemates who remain. Plants only you looked after become shared with them. Your display name is removed from the household's member list, but a plant may still say "watered by" your name until it is next watered. If you were the only member, the household and its plants are deleted.
+**If you share a household:** the plants stay with the housemates who remain. Plants only you looked after become shared with them. Your display name is removed from the household's member list, but a plant may still say "watered by" your name until it is next watered. The dates you watered them stay in each plant's history, without your name or account. If you were the only member, the household and its plants are deleted.
 
 We keep an **anonymous** copy of your plant care data: the plant species, room type, watering frequency and watering dates. It has no account ID, name, email or free text, so it cannot be linked back to you. We use it to improve plant care recommendations.
 
