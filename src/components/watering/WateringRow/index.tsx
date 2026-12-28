@@ -1,6 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useContext } from "react";
 
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/ui/Text/ThemedText";
 import { IWatering } from "@/constants/IPlant";
@@ -13,10 +14,12 @@ import { styles } from "./styles";
 
 interface WateringRowProps {
   watering: IWatering;
+  /** Opens it to be changed. Left out when this person may not. */
+  onPress?: () => void;
 }
 
 /** When a plant was watered, and by whom. */
-const WateringRow = ({ watering }: WateringRowProps) => {
+const WateringRow = ({ watering, onPress }: WateringRowProps) => {
   const { colors } = useTheme();
   const { user } = useContext(AuthContext);
   const { memberName } = useHousehold();
@@ -30,19 +33,38 @@ const WateringRow = ({ watering }: WateringRowProps) => {
         : (memberName(watering.by) ?? "Former housemate");
   }
 
-  return (
-    <View
-      accessible
-      accessibilityLabel={who ? `${when}, ${who}` : when}
-      style={[styles.row, { borderColor: colors.border }]}
-    >
+  const label = who ? `${when}, ${who}` : when;
+  const content = (
+    <>
       <ThemedText style={styles.when}>{when}</ThemedText>
       {who && (
         <ThemedText type="caption" style={styles.who} numberOfLines={1}>
           {who}
         </ThemedText>
       )}
-    </View>
+    </>
+  );
+  const rowStyle = [styles.row, { borderColor: colors.border }];
+
+  // Not a disabled button, which a screen reader would call dimmed.
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={label} style={rowStyle}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Edit the time or delete it"
+      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+    >
+      {content}
+      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+    </Pressable>
   );
 };
 

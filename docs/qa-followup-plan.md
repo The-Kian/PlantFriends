@@ -22,7 +22,7 @@ Line numbers are from `eb8721f` and will drift; search for the names given.
 | A   | Leftover small fixes                                           | none                          | S              | Done (no Copy button: expo-clipboard is not a dependency)                                  |
 | B   | Names that stay right                                          | none                          | M              | Done (Kian: deploy functions, two-phone rename check)                                      |
 | C   | Edit a plant, notes, per-plant settings                        | none                          | M–L            | Done except read-only species fields in the add form and moving delete (steps 2 and 4)     |
-| D   | Watering history and undo                                      | C (shares the details screen) | M              | Undo done; history not started (Kian: deploy rules, then functions, before the app)        |
+| D   | Watering history and undo                                      | C (shares the details screen) | M              | Built (Kian: deploy rules, then functions, before the app)                                 |
 | E   | Household plant rules and invite lifecycle                     | none                          | M              | Done; what a leaving member keeps unchanged (Kian: run rules tests on JDK 21, deploy, TTL) |
 | F   | Reliable reminders                                             | none                          | M              | Done (Kian: deploy functions, delete old index)                                            |
 | G   | Start-up, offline and listener robustness                      | none                          | M              | Done; checked on an emulator 21 Nov (see `docs/release-plan.md`)                           |
@@ -576,11 +576,17 @@ short design note before coding.
 
 - (December 2026) Sessions D and I.1, faster watering:
   - Undo is a bar that shows for 8 seconds after watering or snoozing, and it
-    replaced the "Watering Logged!" splash. The history, its rules and undo
-    from the history are still to do.
+    replaced the "Watering Logged!" splash.
+  - The history is a `Waterings` subcollection. Entries hold no name, so
+    someone who left shows as "Former housemate". Tapping your own entry edits
+    its time or deletes it, at any time rather than for 24 hours.
   - A snooze lets you pick a day and time, up to 14 days ahead, instead of
     always tomorrow.
   - The rules must be deployed before an app build with these changes. Until
     then, someone who isn't a carer can't water a shared plant.
+  - Editing, deleting and adding a past watering need a connection. Watering
+    doesn't.
+  - Until the `Waterings` index is ready, deleting an account fails before
+    anything is deleted. Trying again later works.
   - A watering made offline can still overwrite a housemate's later one when
     it syncs. That was already so.

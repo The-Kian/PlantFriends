@@ -1,12 +1,10 @@
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
 import { useState } from "react";
 
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import ThemedButton from "@/components/ui/Buttons/ThemedButton";
+import DayTimePicker from "@/components/ui/Input/DayTimePicker";
 import { ThemedText } from "@/components/ui/Text/ThemedText";
 import {
   formatSnoozeEnd,
@@ -37,32 +35,6 @@ const SnoozeSheet = ({ plantName, onPick, onClose }: SnoozeSheetProps) => {
   const insets = useSafeAreaInsets();
   // The day and time being picked, once "Pick a day and time" is pressed.
   const [picked, setPicked] = useState<Date | null>(null);
-
-  // Android has no combined picker, so it asks for the day and then the time.
-  const pickOnAndroid = (start: Date) =>
-    DateTimePickerAndroid.open({
-      value: start,
-      mode: "date",
-      minimumDate: new Date(),
-      maximumDate: new Date(latestSnooze()),
-      onChange: (dayEvent, day) => {
-        if (dayEvent.type !== "set" || !day) return;
-        DateTimePickerAndroid.open({
-          value: day,
-          mode: "time",
-          is24Hour: true,
-          onChange: (timeEvent, time) => {
-            if (timeEvent.type === "set" && time) setPicked(time);
-          },
-        });
-      },
-    });
-
-  const startPicking = () => {
-    const start = picked ?? new Date(quickSnooze(1));
-    if (Platform.OS === "android") pickOnAndroid(start);
-    else setPicked(start);
-  };
 
   const pickedTime = picked?.getTime();
   const isValid = pickedTime != null && isValidSnooze(pickedTime);
@@ -107,29 +79,16 @@ const SnoozeSheet = ({ plantName, onPick, onClose }: SnoozeSheetProps) => {
                 onPress={() => onPick(quickSnooze(days))}
               />
             ))}
-          {picked != null && Platform.OS === "ios" && (
-            <DateTimePicker
-              testID="snooze-picker"
-              value={picked}
-              mode="datetime"
-              display="spinner"
-              minimumDate={new Date()}
-              maximumDate={new Date(latestSnooze())}
-              onChange={(_, date) => date && setPicked(date)}
-            />
-          )}
-          {(picked == null || Platform.OS === "android") && (
-            <ThemedButton
-              title={
-                picked == null
-                  ? "Pick a day and time"
-                  : "Change the day and time"
-              }
-              icon="calendar-outline"
-              variant="secondary"
-              onPress={startPicking}
-            />
-          )}
+          <DayTimePicker
+            testID="snooze-picker"
+            value={picked}
+            start={new Date(quickSnooze(1))}
+            minimumDate={new Date()}
+            maximumDate={new Date(latestSnooze())}
+            pickLabel="Pick a day and time"
+            changeLabel="Change the day and time"
+            onChange={setPicked}
+          />
 
           {pickedTime != null && !isValid && (
             <ThemedText type="caption">

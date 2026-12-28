@@ -1,4 +1,4 @@
-import { IUserPlant } from "@/constants/IPlant";
+import { IUserPlant, IWatering } from "@/constants/IPlant";
 
 /**
  * Who may change or remove a household plant. Mirrors `isCarer` and the
@@ -34,4 +34,13 @@ export function canRemovePlant(
   uid: string | undefined
 ): boolean {
   return isCarer(plant, uid) || (Boolean(uid) && plant.shared === true);
+}
+
+/** Changing or deleting a watering in the history: only your own. */
+export function canChangeWatering(
+  plant: IUserPlant,
+  watering: IWatering,
+  uid: string | undefined
+): boolean {
+  return watering.by === uid && canWaterPlant(plant, uid);
 }

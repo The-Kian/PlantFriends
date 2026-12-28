@@ -32,6 +32,19 @@ export function withLatestWatering(
   ].sort((a, b) => b.at - a.at);
 }
 
+/**
+ * A picked time with the current seconds. Pickers stop at minutes, and two
+ * waterings with exactly the same time are one "Water all" to the server.
+ */
+export function withCurrentSeconds(
+  picked: number,
+  now: number = Date.now()
+): number {
+  const { floor } = Math;
+  const minute = 60_000;
+  return floor(picked / minute) * minute + (now % minute);
+}
+
 /** "Fri 26 Dec, 15:40", with the year when it isn't this one. */
 export function formatWateringTime(
   { at, by }: IWatering,
